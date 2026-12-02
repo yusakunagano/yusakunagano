@@ -1356,6 +1356,8 @@ function hit(p, reach = 1.5){
       p.stretchV = true;
     }
   }
+  // ノーバウンドで体から離れた球は、腕を伸ばしてボレー（体を傾けて踏み込む）
+  if (isVolley && !lunge && !lob && Math.abs(ball.x - p.x) > 0.6) { p.shot = side === 'f' ? 'fvs' : 'bvs'; p.lungeT = 0; p.lungeDir = Math.sign((ball.x - p.x) * s) || 1; }
   const approachShot = isAirK && (p.fwdRun || 0) > 3; p.fwdRun0 = p.fwdRun || 0;
   if (isAirK && !lob && !drop && !mishit) { spd *= approachShot ? 1.5 : 1.3; ty = -s * (HL - 1.2 - Math.random() * 2); } // 長く走ってきたエアKはさらに強いアプローチショット
   t = dist / spd;
@@ -1655,7 +1657,7 @@ function update(dt){
     if (sideSign(p.team) * ball.y < 0) continue;
     let reach = p.isHuman ? 1.5 : [1.0, 1.25, 1.45][level];
     // ノーバウンドのボレー・スマッシュは届く範囲を狭く
-    if (bounces === 0) reach *= ball.z > 2.9 ? 0.65 : 0.75;
+    if (bounces === 0) reach *= ball.z > 2.9 ? 0.65 : 0.88; // ボレーは手を伸ばして届く範囲を少し広く
     const d = Math.hypot(ball.x - p.x, ball.y - p.y);
     if (d < reach * (ball.smash ? 0.85 : 1) && ball.z < 3.3) { hit(p, reach); break; }
     if (p.tipTry !== rallyHits && d < reach * 1.08 && ball.z < 2.6 && !ball.smash && ((ball.x - p.x) * ball.vx + (ball.y - p.y) * ball.vy) >= 0) { /* まだ近づいてくる球は普通に打てるので対象外 */ p.tipTry = rallyHits; if (Math.random() < 0.55) { tipHit(p, reach); break; } }
