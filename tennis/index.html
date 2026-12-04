@@ -93,6 +93,9 @@
   .rPic.down{filter:grayscale(1) brightness(.6);transform:scale(.92)}
   .rVs{font:900 italic 22px system-ui;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
   @keyframes rPicIn{from{opacity:0;transform:translateY(20px) scale(.8)}}
+  .chev{width:1em;height:1em;vertical-align:-.12em;fill:none;stroke:currentColor;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;display:inline-block}
+  .chev2{display:inline-flex;font-style:normal}.chev2 .chev+.chev{margin-left:-.45em}
+  .pMark{display:block;margin:0 auto;width:20px;height:20px;color:#fff;transform:rotate(90deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
   .cc .cBg{position:absolute;inset:0;width:100%;height:100%}
   .cc .p3{position:absolute;right:-14px;bottom:-4px;width:170px;height:170px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
   .cc.sel .p3{animation:p3f 2.6s ease-in-out infinite}
@@ -312,7 +315,7 @@
     <div class="pbtn" id="bKick">キック</div>
     <div class="pbtn" id="bCut">スライス</div>
   </div>
-  <div id="rpBadge" class="hidden"><b>REPLAY</b><span>▶▶ SLOW</span></div>
+  <div id="rpBadge" class="hidden"><b>REPLAY</b><span><i class="chev2"><svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg><svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></i> SLOW</span></div>
   <button id="rpSkip" class="hidden">スキップ ⏭</button>
   <div id="gcard"></div>
   <div id="rankOv" class="hidden"><div class="rkBox">
@@ -337,7 +340,7 @@
     <div class="tIn">
       <div class="tKick">ACE OPEN</div>
       <h1 class="tLogo"><span>TENNIS</span><b>テニス</b></h1>
-      <button id="tPlay" class="tPlay">▶ プレイ</button>
+      <button id="tPlay" class="tPlay"><svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg> プレイ</button>
       <div class="tTap">画面をタップで音楽／プレイで試合へ</div>
       <button id="tMusic" class="tMusic">♪ 音楽 ON</button>
       <nav class="tSub"><a href="#" id="tRank">ランキング</a><a href="#" id="tOnline">オンライン</a><a href="learn.html">動き方</a><a href="?viewer">モーション確認</a></nav>
@@ -364,7 +367,7 @@
           <div class="opt"><span class="ol">CPUの強さ</span><div class="seg"><button data-lv="0">やさしい</button><button data-lv="1" class="sel">ふつう</button><button data-lv="2">つよい</button></div></div>
         </div>
       </section>
-      <div class="startbar"><button id="start" class="cta">試合開始 ▶</button></div>
+      <div class="startbar"><button id="start" class="cta">試合開始 <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
       <section class="more">
         <div class="mcard">
           <h3>🌐 オンラインで遊ぶ</h3>
@@ -445,7 +448,7 @@ document.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { pos = b
 const SURF = {
   hard: { name: 'ハード', out: '#3f7cc4', inn: '#2f66ad', bz: 1, keep: 1, kick: 1, slice: 1, run: 1, note: 'クセが少ない標準のコート' },
   clay: { name: 'クレー', out: '#c8693e', inn: '#bb5a30', bz: 1.12, keep: 0.84, kick: 1.15, slice: 0.95, run: 0.94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
-  grass: { name: '芝', out: '#4a8f3a', inn: '#57a446', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
+  grass: { name: '芝', out: '#2f5f29', inn: '#36702f', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
 };
 let surf = 'hard';
 const surfNote = () => { const n = document.getElementById('surfNote'); if (n) n.textContent = SURF[surf].note; };
@@ -830,7 +833,7 @@ function matchOver(won){
     const rName = tour.roundName;
     if (!won) { el.innerHTML = page('lose', 'DEFEAT', `${rName}で ${tour.opp.name} に敗退`, '😤', toM); tour = null; }
     else if (next.length === 1) { el.innerHTML = page('champ', 'CHAMPION', `${myChar.name} がトーナメント優勝！`, '🏆', toM); tour = null; }
-    else { tour.alive = next; tour.round++; el.innerHTML = page('win', 'VICTORY', `${rName} 突破！ 次は ${ROUND_NAME[tour.round]}`, '🎾', '<button id="rsNext">次へ ▶</button>'); win = 'round'; }
+    else { tour.alive = next; tour.round++; el.innerHTML = page('win', 'VICTORY', `${rName} 突破！ 次は ${ROUND_NAME[tour.round]}`, '🎾', '<button id="rsNext">次へ <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>'); win = 'round'; }
   } else {
     el.innerHTML = won ? page('champ', 'VICTORY', `${myChar.name} の勝利！`, '🏆', toM) : page('lose', 'DEFEAT', `${teamName(1)} に敗れました`, '😤', toM);
   }
@@ -930,8 +933,12 @@ function tipHit(p, reach){
   hit(p, reach * 1.3);
   const s = sideSign(p.team), W2 = mode === 'doubles' ? DW : SW, q = Math.random(), z = Math.max(ball.z, 0.4);
   let tx, ty, t, tag;
-  if (q < 0.2) { tx = (Math.random() - .5) * 2 * (W2 + 4); ty = -s * (Math.random() < 0.5 ? 1 + Math.random() * 3 : 9 + Math.random() * 8); t = 0.7 + Math.random() * 0.4; tag = 'フレーム！'; }
-  else if (q < 0.8) { tx = (Math.random() - .5) * 2 * (W2 - 0.8); ty = -s * (2.5 + Math.random() * 5); t = 1.5 + Math.random() * 0.3; tag = 'ふんわり…'; }
+  if (q < 0.15) { // フレームに当たって、足元近くにぽとっと落ちてコロコロ転がる
+    Object.assign(ball, { vx: (Math.random() - .5) * 3, vy: -s * (2.5 + Math.random() * 2.5), vz: 1.2 + Math.random() * 1.2 }); ball.z = z; ball.curve = 0; ball.spin = 'slice'; ball.approach = false;
+    p.lungeT = 0; p.lungeDir = Math.sign((ball.x - p.x) * s) || 1; p.tag = 'フレーム…コロコロ'; p.label = 1.2;
+    const sd0 = sideOf(p, ball.x); p.shot = (bounces === 0 && Math.abs(p.y) < 8) ? (sd0 === 'f' ? 'fvs' : 'bvs') : p.shot; return; }
+  if (q < 0.3) { tx = (Math.random() - .5) * 2 * (W2 + 4); ty = -s * (Math.random() < 0.5 ? 1 + Math.random() * 3 : 9 + Math.random() * 8); t = 0.7 + Math.random() * 0.4; tag = 'フレーム！'; }
+  else if (q < 0.82) { tx = (Math.random() - .5) * 2 * (W2 - 0.8); ty = -s * (2.5 + Math.random() * 5); t = 1.5 + Math.random() * 0.3; tag = 'ふんわり…'; }
   else { tx = (Math.random() - .5) * 2 * (W2 + 0.6); ty = -s * (5 + Math.random() * 8); t = 0.8 + Math.random() * 0.3; tag = 'コントロールできない！'; }
   const v = launch(ball.x, ball.y, z, tx, ty, t); Object.assign(ball, v); ball.z = z; ball.curve = 0; ball.spin = null; ball.approach = false;
   p.lungeT = 0; p.lungeDir = Math.sign((ball.x - p.x) * s) || 1; p.tag = tag; p.label = 1.1;
@@ -1739,7 +1746,7 @@ function update(dt){
     if (p.whiff !== rallyHits && d < reach * 1.9 && ball.z < 3.3 && sideSign(p.team) * (ball.y - p.y) > 0.15 && sideSign(p.team) * ball.vy > 0) {
       p.whiff = rallyHits;
       const sd = sideOf(p, ball.x);
-      p.shot = sd + (bounces === 0 && Math.abs(p.y) < 8 ? 'v' : 's');
+      p.shot = sd === 'f' ? 'fvs' : 'bvs'; // ラケットを目いっぱい伸ばす（大振りはしない）
       p.fromPose = (p.prep || 0) > 0.3 ? prepPose(p) : POSES[p.shot].back2;
       p.st = 0; p.prep = 0; p.serveSwing = false; p.label = 0.8; p.tag = '届かない…';
       p.lungeT = 0; p.lungeDir = Math.sign((ball.x - p.x) * sideSign(p.team)) || 1;
@@ -2133,7 +2140,10 @@ function buildRig(p){
     seg(new V3(-0.05, -0.19, 0), new V3(0.05, -0.19, 0), 0.008); }
   if (hairB) g.add(hairB); if (hairX) { hairX.castShadow = true; g.add(hairX); } if (band) g.add(band);
   g.add(...fists, torso, belly, chest, hips, neck, head, hair, ...ua, ...fa, ...hands, ...elbows, ...shoulders, ...traps, ...sleeves, ...th, ...sh, ...knees, ...shoes, handle, racket);
-  return { p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
+  // 背の低い選手は、骨組みだけでなく体の太さも同じ割合で細くする（キッズが太く見えないように）
+  const kW = Math.min(1, (ch.h || 1.8) / 1.8);
+  if (kW < 1) for (const c of g.children) { if (c === racket) continue; if (c.userData.r) c.userData.r *= kW; else c.scale.multiplyScalar(kW); }
+  return { kW, p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
 }
 
 function computePose(p){
@@ -2254,7 +2264,7 @@ function updateRig(R){
   R.hips.position.copy(W(0, 0, 0.7)); R.hips.rotation.set(0, heading(twist * 0.3), 0);
   setLimb(R.neck, W(0, 0, 1.22), W(0, 0, 1.36));
   R.head.position.copy(W(0, 0.0, 1.46)); R.head.rotation.set(0, heading(twist * 0.5), 0);
-  R.hair.position.copy(W(0, -0.015, 1.485)); R.hair.rotation.set(0, heading(twist * 0.5), 0); R.hair.scale.y = 1.1;
+  R.hair.position.copy(W(0, -0.015, 1.485)); R.hair.rotation.set(0, heading(twist * 0.5), 0); R.hair.scale.y = 1.1 * R.kW;
   R.hair.rotateX(-0.35 * (1)); // 後頭部側を厚く
   if (R.hairB) { R.hairB.position.copy(W(0, 0, 1.465)); R.hairB.rotation.set(0, heading(twist * 0.5), 0); }
   if (R.hairX) {
@@ -2280,7 +2290,7 @@ function updateRig(R){
     const pole = new V3().subVectors(W(sa * (2.2 - 0.6 * eu), -0.35 + 0.1 * eu, 0.2 + 2.6 * eu), W(0, 0, 1.25));
     pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0); pole.normalize();
     const E = S0.clone().addScaledVector(dir, a).addScaledVector(pole, hh);
-    R.shoulders[i].position.copy(S0); R.shoulders[i].scale.set(0.062, 0.05, 0.058); setLimb(R.traps[i], W(sa * 0.25 * twc, -sa * 0.25 * tws, 1.27), W(sa * 0.85 * twc, -sa * 0.85 * tws, 1.185)); R.elbows[i].position.copy(E); R.hands[i].position.copy(H);
+    R.shoulders[i].position.copy(S0); R.shoulders[i].scale.set(0.062 * R.kW, 0.05 * R.kW, 0.058 * R.kW); setLimb(R.traps[i], W(sa * 0.25 * twc, -sa * 0.25 * tws, 1.27), W(sa * 0.85 * twc, -sa * 0.85 * tws, 1.185)); R.elbows[i].position.copy(E); R.hands[i].position.copy(H);
     setLimb(R.ua[i], S0, E); setLimb(R.fa[i], E, H); setLimb(R.sleeves[i], S0, S0.clone().lerp(E, 0.45));
     // 拳：手首の先に、前腕の向きにそろえた握りこぶし
     const fd = new V3().subVectors(H, E).normalize();
@@ -2373,7 +2383,7 @@ function render3d(){
       const col = p.tag === '詰まった！' ? '#ff6b6b' : p.tag === '正面…' ? '#c9c9c9' : p.tag ? '#ff9f1c' : (p.shot === 'jk' || p.shot === 'bjk') ? '#ff3b3b' : p.shot === 'sm' ? '#ff5fd2' : p.shot && p.shot[0] === 'b' ? '#5fd0ff' : '#ffd23f';
       html += `<div style="color:${col};opacity:${Math.min(1, p.label * 2)};transform:translateY(${-(0.9 - p.label) * 20}px)">${p.serveSwing && (p.st ?? 9) < 1.2 ? p.tag : (SHOT_NAME[p.shot] || '') + (p.tag ? ' ' + p.tag : '')}</div>`;
     }
-    if (p === human) html += '<div style="color:#fff;font-size:16px">▼</div>';
+    if (p === human) html += '<svg class="chev pMark" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
     else if (online && p.isHuman) html += `<div style="color:#fff;font-size:12px;opacity:.85">P${p.seat + 1}</div>`;
     else if (!online && p.char) html += `<div style="color:#fff;font-size:11px;opacity:.8">${p.char.name}</div>`;
     el.innerHTML = html; el.style.left = sx + 'px'; el.style.top = sy + 'px';
