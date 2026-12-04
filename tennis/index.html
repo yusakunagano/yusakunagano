@@ -1991,7 +1991,7 @@ ballBlob.rotation.x = -Math.PI / 2; scene.add(ballBlob);
 
 // 選手の3D人形
 const SKIN = '#e2b48c';
-const PHOTO_FACE = true; // 写真がある選手は、顔に写真を貼る
+const PHOTO_FACE = false; // 写真がある選手は、顔に写真を貼る
 const geoCyl = new THREE.CylinderGeometry(1, 1, 1, 20);
 const geoSph = new THREE.SphereGeometry(1, 20, 14);
 function limbMesh(r, mat){ const m = new THREE.Mesh(geoCyl, mat); m.userData.r = r; m.castShadow = true; return m; }
