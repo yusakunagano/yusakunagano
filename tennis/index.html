@@ -2124,13 +2124,14 @@ function computePose(p){
   else if (p.prepType === 'sm' && (p.prep || 0) > 0.03 && (p.st ?? 9) > 0.7) yaw = 0.9 * p.prep * handY; // スマッシュの構えも横向き
   else if (p.shot === 'sm' && (p.st ?? 9) < 0.5) { const st = p.st ?? 9; yaw = handY * (0.9 * Math.max(0, 1 - st / 0.3) - 0.25 * Math.min(1, st / 0.3) * Math.max(0, 1 - (st - 0.3) / 0.2)); }
   let pose;
-  const D = 0.5, st = p.st ?? 9;
+  const isStroke = /^(f|b)s/.test(p.shot || ''), D = isStroke ? 0.66 : 0.5, BACK = isStroke ? 0.42 : 0.35, st = p.st ?? 9;
   if (st < D && POSES[p.shot]) {
     // スイング：引いた位置 → 打点 → 振り抜き途中 → フィニッシュ
     const P0 = POSES[p.shot], k = st / D, from = p.fromPose || P0.back2;
-    pose = k < 0.12 ? lerpPose(from, P0.hit, k / 0.12, true) : k < 0.45 ? lerpPose(P0.hit, P0.mid, (k - 0.12) / 0.33, true) : lerpPose(P0.mid, P0.fol, 1 - Math.pow(1 - (k - 0.45) / 0.55, 2), true); // 区切りで止まらず、最後だけゆっくり止まる
-  } else if (st < D + 0.35 && POSES[p.shot]) {
-    pose = lerpPose(POSES[p.shot].fol, READY, (st - D) / 0.35);
+    const a1 = isStroke ? 0.09 : 0.12, a2 = isStroke ? 0.36 : 0.45, a3 = isStroke ? 0.8 : 1; // ストロークは振り切った形でひと呼吸止める
+    pose = k < a1 ? lerpPose(from, P0.hit, k / a1, true) : k < a2 ? lerpPose(P0.hit, P0.mid, (k - a1) / (a2 - a1), true) : lerpPose(P0.mid, P0.fol, 1 - Math.pow(1 - Math.min(1, (k - a2) / (a3 - a2)), 2), true); // 区切りで止まらず、最後だけゆっくり止まる
+  } else if (st < D + BACK && POSES[p.shot]) {
+    pose = lerpPose(POSES[p.shot].fol, READY, (st - D) / BACK);
   } else if (state === 'serve' && p === servingPlayer() && !tossing) {
     // ボールつき：横向きのまま腰から前にかがみ、左手でつく
     const q = dribbleQ(timer);
@@ -2175,7 +2176,9 @@ function updateRig(R){
   const hand = p.lefty ? -1 : 1, hsc = (p.char ? p.char.h : 1.8) / 1.8; // 左利きは左右反転、身長で大きさを変える
   const yaw = sm.yaw + hand * (pose.yw || 0); // 体全体（足ごと）の向き：フォアは右向き、バックは左向き
   const st0 = p.st ?? 9;
-  const receiving = state === 'serve' && p.team !== server;
+  const receiving0 = state === 'serve' && p.team !== server;
+  p.rcvK = (p.rcvK ?? 0) + ((receiving0 ? 1 : 0) - (p.rcvK ?? 0)) * Math.min(1, frameDt * (receiving0 ? 4 : 2.5)); // 構えをいきなり解かず、少しずつ戻す
+  const receiving = p.rcvK > 0.01, rK = p.rcvK;
   const wideOK = (state === 'serve' && p !== servingPlayer()) || Math.abs(p.y) < HL / 2;
   const sg = sideSign(p.team);
   const rx = sg, fz = -sg; // 右手方向 = (sg,0,0)、ネット方向 = (0,0,-sg)
@@ -2188,8 +2191,8 @@ function updateRig(R){
   const jt0 = p.jumpT ?? 9, bigJump = (p.jumpAmp ?? 0.5) >= 0.45;
   const airStraight = bigJump && jt0 > 0.05 && jt0 < 0.63;
   const landK = bigJump && jt0 >= 0.63 && jt0 < 1.0 ? Math.sin(Math.PI * (jt0 - 0.63) / 0.37) * 0.3 : 0;
-  const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = receiving ? Math.sin(swayT) * 0.075 * idle : 0; // レシーブの構え：左右にゆっくり体重を移す
-  const bob = -landK + Math.abs(Math.sin(ph)) * 0.04 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 && !receiving ? 1 : 0) - (receiving ? (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle : 0) - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - (receiving ? 0.07 : 0);
+  const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = Math.sin(swayT) * 0.075 * idle * rK; // レシーブの構え：左右にゆっくり体重を移す
+  const bob = -landK + Math.abs(Math.sin(ph)) * 0.04 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 ? 1 - rK : 0) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
   const jt = p.jumpT ?? 9, jumpH = jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9, lean = lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
@@ -2263,7 +2266,7 @@ function updateRig(R){
     const tap = Math.max(0, Math.sin(fw * 0.5 + i * Math.PI)) * 0.045 * idle;
     const ff = stride * k + (i === 0 ? (pose.sl || 0) : (pose.sr || 0)), fu = Math.max(0, Math.sin(ph) * k) * lift + tap + (i === 1 ? (pose.kr || 0) : (pose.kl || 0));
     const ssw = cp.sideStep ? 1.4 + 0.9 * Math.sin(ph) : 0; // サイドステップ：足を開いて閉じる
-    const wide = 1.15 + (wideOK ? 3.2 : 1.1) * idle + (receiving ? 1.0 : 0) + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
+    const wide = 1.15 + (wideOK ? 3.2 : 1.1) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
     const lstep = lean && Math.sign(la) === Math.sign(lean) ? Math.abs(lean) * 0.45 : 0; // 傾けた側の足を大きく踏み出す
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
     const stance = state === 'serve' && p === servingPlayer() ? (i === 0 ? [0.1, 0.15] : [-0.1, -0.35]) : null;
@@ -2381,7 +2384,7 @@ const POSES = {
         back2: { tw: -1.75, h: [-0.68, -0.8, 0.9], r: [-0.2, -0.5, -0.4], l: 'grip', cr: 0.14, sr: 0.35 },
         hit:   { tw: -0.3, h: [-0.2, 0.5, 0.95], r: [-0.6, 0.25, 0.05], l: 'grip', cr: 0.08, sr: 0.35 },
         mid:   { tw: 0.45, h: [0.25, 0.45, 1.35], r: [0.35, 0.1, 0.5], l: 'grip', cr: 0.04, sr: 0.3, sl: 0.2 },
-        fol:   { tw: 0.95, h: [0.32, 0.0, 1.6], r: [0.2, -0.45, -0.25], l: 'grip', cr: 0.02, sr: 0.25, sl: 0.4 } }, // 打った後は左足を少し前へ
+        fol:   { tw: 1.15, h: [0.5, -0.3, 1.78], r: [0.25, -0.55, -0.3], l: 'grip', cr: 0.02, sr: 0.25, sl: 0.4 } }, // 打った後は左足を少し前へ
   fv: { back1: { tw: 0.75, h: [0.62, -0.1, 1.25], r: [0.05, 0.27, 0.6], l: [-0.1, 0.45, 1.1], bend: 0.3, cr: 0.06, sl: -0.1, sr: 0.31, kl: 0, kr: 0, eu: 0.26 }, // 教えてもらったテイクバック
         back2: { tw: 0.7, h: [0.65, -0.18, 1.25], r: [0.05, -0.2, 0.58], l: [-0.1, 0.45, 1.1], cr: 0.12, sl: 0.15 },
         hit:   { tw: 0.1, h: [0.5, 0.5, 1.15], r: [0.25, 0.35, 0.45], l: [-0.3, 0.3, 1.0], cr: 0.14, sl: 0.4 }, // 打つときに左足を出す
