@@ -69,6 +69,8 @@
   .cc.sel{transform:scale(1);box-shadow:0 0 0 3px #fff,0 0 28px rgba(242,212,61,.8)}
   .cc .cTop{position:relative;height:150px;border-radius:10px;overflow:hidden;background:radial-gradient(circle at 60% 30%,rgba(255,255,255,.6),transparent 60%),linear-gradient(180deg,var(--sh),rgba(0,0,0,.25))}
   .cc .pv{position:absolute;right:-6px;bottom:0;width:160px;height:160px}
+  .cc .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+  .cc .ph~.cOvr,.cc .cOvr:has(~.ph){color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8)}
   .cc .cBg{position:absolute;inset:0;width:100%;height:100%}
   .cc .p3{position:absolute;right:-14px;bottom:-4px;width:170px;height:170px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
   .cc.sel .p3{animation:p3f 2.6s ease-in-out infinite}
@@ -393,7 +395,7 @@ let mode = 'singles', pos = 'back', level = 1;
 // 能力1つあたりの効き目は小さめにしてあるので、だれかが一方的に勝つことはない
 // spd=足の速さ, str=ストローク, srv=サーブ, con=ミスの少なさ, net=前に出る, vol=ボレーのうまさ
 const CHARS = [
-  { id: 'mederer', name: 'メデラー', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
+  { id: 'mederer', photo: 'img/mederer.jpg', name: 'メデラー', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
   { id: 'cinnamon', name: 'シナモン', sex: 'm', h: 1.91, lefty: false, oneBH: false, hair: 'curly', hairC: '#c0582b', skin: '#f3cfb3', shirt: '#2fbf71', st: { spd: 3, str: 5, srv: 3, con: 3, net: 2, vol: 2 }, note: '長身から打つ、伸びのある強いストローク。' },
   { id: 'nadare', name: 'ナダレ', sex: 'm', h: 1.85, lefty: true, oneBH: false, hair: 'long', hairC: '#2a1a10', band: '#d23a2a', skin: '#d9a982', shirt: '#ff8a1f', st: { spd: 5, str: 4, srv: 2, con: 5, net: 2, vol: 3 }, note: '左利き。足が速く、粘り強くてミスが少ない。' },
   { id: 'alcaros', name: 'アルカロス', sex: 'm', h: 1.83, lefty: false, oneBH: false, hair: 'short', hairC: '#2b1d14', skin: '#d6a37c', shirt: '#3a7bd5', st: { spd: 5, str: 4, srv: 3, con: 2, net: 3, vol: 4 }, note: '足が速くて何でもできる。前にも出てくる。' },
@@ -452,7 +454,7 @@ function charSVG(c){ // 選手の上半身の絵（髪型・肌・シャツ・�
   const val = n => 40 + n * 11; // 能力1〜5 → 51〜95
   grid.innerHTML = CHARS.map((c, i) => { const o = ovr(c), tier = c.jr ? 'jr' : o >= 83 ? 'gold' : o >= 80 ? 'silver' : 'bronze';
     return `<button class="cc ${tier}${i === 0 ? ' sel' : ''}" data-ch="${i}" style="--sh:${c.shirt}">
-      <div class="cTop"><svg class="cBg" viewBox="0 0 200 150" preserveAspectRatio="none"><g fill="rgba(255,255,255,.16)"><path d="M120 0h26L70 150H44z"/><path d="M160 0h12L96 150H84z"/></g><text x="196" y="146" text-anchor="end" font-size="64" font-weight="900" fill="rgba(255,255,255,.18)" font-style="italic">${c.lefty ? 'L' : 'R'}</text></svg><div class="cOvr"><b>${o}</b><span>${c.lefty ? 'LEFT' : 'RIGHT'}</span><span>${c.oneBH ? '1HB' : '2HB'}</span></div>${charSVG(c)}</div>
+      <div class="cTop"><svg class="cBg" viewBox="0 0 200 150" preserveAspectRatio="none"><g fill="rgba(255,255,255,.16)"><path d="M120 0h26L70 150H44z"/><path d="M160 0h12L96 150H84z"/></g><text x="196" y="146" text-anchor="end" font-size="64" font-weight="900" fill="rgba(255,255,255,.18)" font-style="italic">${c.lefty ? 'L' : 'R'}</text></svg><div class="cOvr"><b>${o}</b><span>${c.lefty ? 'LEFT' : 'RIGHT'}</span><span>${c.oneBH ? '1HB' : '2HB'}</span></div>${c.photo ? `<img class="ph" src="${c.photo}" alt="">` : charSVG(c)}</div>
       <div class="cName">${c.name}</div>
       <div class="cMeta">${c.jr ? '学生・' : ''}${c.sex === 'f' ? '女子' : '男子'}・${Math.round(c.h * 100)}cm</div>
       <div class="cStats">${Object.keys(ST_NAME).map(k => `<div class="${c.st[k] >= 5 ? 'hi' : ''}"><b>${val(c.st[k])}</b><span>${ST_SHORT[k]}</span></div>`).join('')}</div>
