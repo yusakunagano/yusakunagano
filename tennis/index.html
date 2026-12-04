@@ -10,6 +10,10 @@
   html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
   #wrap{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
   canvas{display:block;position:absolute;inset:0}
+  #stamBox{position:absolute;top:46px;left:50%;transform:translateX(-50%);display:flex;gap:14px;font:700 11px system-ui;pointer-events:none;text-shadow:0 1px 2px #000}
+  #stamBox .sb{display:flex;align-items:center;gap:5px;white-space:nowrap}
+  #stamBox .bar{width:74px;height:7px;border-radius:4px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+  #stamBox .bar i{display:block;height:100%;border-radius:4px;transition:width .2s}
   #hud{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);padding:6px 14px;border-radius:8px;font-size:15px;white-space:nowrap;text-align:center}
   #msg{white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;width:max-content;max-width:92vw;line-height:1.35;position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);font-size:clamp(17px,5.4vw,26px);font-weight:bold;text-shadow:0 2px 6px #000;pointer-events:none;text-align:center}
   .menu{position:absolute;inset:0;background:rgba(10,30,20,.92);display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:16px;overflow-y:auto;box-sizing:border-box;touch-action:pan-y}
@@ -272,6 +276,16 @@
   #bracket .mt{background:rgba(255,255,255,.08);border-radius:8px;padding:6px 10px;display:flex;justify-content:space-between;gap:8px;font-size:14px}
   #bracket .mt .w{color:#f2d43d;font-weight:bold}
   #bracket .mt.me{outline:2px solid #2f7cf6}
+  #bracket .mt.opp{outline:2px solid #e5483b}
+  #bracket .crHead{text-align:center}
+  #bracket .crHead small{font:800 11px system-ui;letter-spacing:.4em;color:#f2d43d}
+  #bracket .crHead h1{margin:2px 0 0;font-size:22px}
+  #bracket .crRank{font:900 italic 64px/1 system-ui;background:linear-gradient(180deg,#fff,#f2d43d);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #bracket .crRank span{font-size:22px}
+  #bracket .crStat{font-size:13px;opacity:.85}
+  #bracket .crDecay{font-size:12px;color:#ff9a8f;margin-top:4px}
+  #bracket .crList .mt span:first-child{width:3.2em;opacity:.8}#bracket .crList .mt span:nth-child(2){flex:1}#bracket .crList .mt span:last-child{color:#ff9a8f;font-size:12px}
+  #bracket .crGap{text-align:center;opacity:.5;line-height:.8}
   a.lbtn{font-size:16px;padding:11px 18px;border-radius:10px;background:#f2d43d;color:#222;font-weight:bold;text-decoration:none}
   a.lbtn.sub{background:#cfd8d3}
   .online input{font-size:20px;width:110px;text-align:center;padding:9px;border-radius:10px;border:none;letter-spacing:.2em}
@@ -304,6 +318,7 @@
 <div id="wrap">
   <canvas id="c"></canvas>
   <div id="hud"></div>
+  <div id="stamBox" class="hidden"></div>
   <div id="msg"></div>
   <div id="joy"><div id="knob"></div></div>
   <div id="pad">
@@ -359,7 +374,7 @@
       <section class="panel">
         <div class="ph"><span class="num">2</span><h2>試合のルール</h2></div>
         <div class="opts">
-          <div class="opt"><span class="ol">試合形式</span><div class="seg"><button data-fmt2="match" class="sel">1試合</button><button data-fmt2="tour">トーナメント（8人）</button></div></div>
+          <div class="opt"><span class="ol">試合形式</span><div class="seg"><button data-fmt2="match" class="sel">1試合</button><button data-fmt2="tour">トーナメント（8人）</button><button data-fmt2="career">ツアー</button></div></div>
           <div class="opt"><span class="ol">種目</span><div class="seg"><button data-mode="singles" class="sel">シングルス</button><button data-mode="doubles">ダブルス</button></div></div>
           <div class="opt hidden" id="posBox"><span class="ol">ポジション</span><div class="seg"><button data-pos="back" class="sel">後衛</button><button data-pos="front">前衛</button></div></div>
           <div class="opt"><span class="ol">1セット</span><div class="seg"><button data-gps="1" class="sel">1ゲーム</button><button data-gps="3">3ゲーム</button><button data-gps="6">6ゲーム</button></div><span class="on">2セット先取</span></div>
@@ -435,7 +450,7 @@ const CHARS = [
 const ST_NAME = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: 'ミスの少なさ', net: '前に出る', vol: 'ボレー' };
 const ST_SHORT = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: '安定感', net: '前に出る', vol: 'ボレー' };
 let myChar = CHARS[0], fmt = 'match', gamesPerSet = 1; // fmt: 'match'（1試合）/ 'tour'（トーナメント）
-const SETS_TO_WIN = 2;
+let SETS_TO_WIN = 2;
 const stK = (p, k) => p && p.char ? p.char.st[k] : 3; // 能力（キャラ未設定は 3＝ふつう）
 function shuffle(a){ for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function applyChar(p, c){ p.char = c; p.color = c.shirt; p.lefty = c.lefty; p.oneBH = c.oneBH; return p; }
@@ -456,7 +471,7 @@ setTimeout(surfNote, 0);
 document.querySelectorAll('[data-surf]').forEach(b => b.onclick = () => { surf = b.dataset.surf; sel('[data-surf]', b); surfNote(); });
 document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { level = +b.dataset.lv; sel('[data-lv]', b); });
 function sel(q, b){ document.querySelectorAll(q).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); }
-document.getElementById('start').onclick = () => { online = false; wipe(() => { if (fmt === 'tour' && mode === 'singles' && !myChar.jr) startTournament(); else startMatch(); }); };
+document.getElementById('start').onclick = () => { online = false; wipe(() => { if (fmt === 'career') showCareer(); else if (fmt === 'tour' && mode === 'singles' && !myChar.jr) startTournament(); else startMatch(); }); };
 // 選手カード（スポーツゲームのカード風。横にスクロールして選ぶ）
 function charSVG(c){ // 選手の上半身の絵（髪型・肌・シャツ・ヘアバンドから描く）
   const hc = c.hairC, sk = c.skin, sh = c.shirt, f = c.sex === 'f';
@@ -698,8 +713,9 @@ function startMatch(){
   players = [];
   // 相手（と味方）は、あなた以外の選手からランダムに選ぶ（トーナメントでは決まった相手）
   const others = shuffle(CHARS.filter(c => c !== myChar && !c.jr));
-  const opp = tour && tour.opp ? tour.opp : others[0];
-  if (mode === 'singles') {
+  const opp = tour && tour.opp ? tour.opp : career && career.opp ? career.opp.char : others[0];
+  SETS_TO_WIN = career ? 1 : 2; if (career) { career.keep = career.keep || { gps: gamesPerSet, lv: level }; gamesPerSet = 3; level = career.opp.lv; }
+  if (mode === 'singles' || career) {
     players.push(human = applyChar(mkPlayer(0, 'back', true, '#2f7cf6'), myChar));
     players.push(applyChar(mkPlayer(1, 'back', false, '#e5483b'), opp));
   } else {
@@ -710,10 +726,48 @@ function startMatch(){
   }
   score = { pts: [0, 0], games: [0, 0], sets: [0, 0] }; rec = { won: 0, lost: 0, tech: new Set() };
   const opps = players.filter(p => p.team === 1).map(p => p.char.name).join('・');
-  showMsg((tour ? tour.roundName + '\n' : '') + `${myChar.name} vs ${opps}`, 2.2);
+  for (const q of players) q.stam = 1;
+  showMsg((tour ? tour.roundName + '\n' : career ? `ツアー ${career.opp.rank}位 との対戦\n` : '') + `${myChar.name} vs ${opps}`, 2.2);
   server = 0; faults = 0;
   newPoint();
 }
+// ---- ツアー：1試合ずつこなして世界ランキングを上げる（ネットのランキングとは別。この端末だけ）----
+let career = null;
+const CR_KEY = 'tennis-career';
+const CR_NAMES = (() => { // 架空の選手100人（毎回同じ顔ぶれ）
+  const fam = ['ベルナール','コヴァル','シルバ','タナベ','ミュラー','ロッシ','ノヴァク','カーター','イワノフ','サトウ','ガルシア','フォンテ','リンド','オカダ','マルタン','ペトロフ','クーパー','ヤマモト','ルイス','ハンセン','デュボワ','キム','モレノ','ホフマン','ニールセン','アベ','ブラウン','チェン','ヴェガ','ソレンセン','オルセン','バルガス','ケラー','フジタ','ラーセン','コスタ','ウォルシュ','モリタ','グラント','ベッカー'];
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, out = [];
+  while (out.length < 120) { const n = 'ABCDEFGHIJKLMNOPRSTVW'[Math.floor(rnd() * 21)] + '.' + fam[Math.floor(rnd() * fam.length)]; if (!out.includes(n)) out.push(n); }
+  return out; })();
+function crLoad(){ let d = null; try { d = JSON.parse(localStorage.getItem(CR_KEY)); } catch (e) {} d = d || { rank: 100, best: 100, w: 0, l: 0, streak: 0, last: Date.now() };
+  const days = Math.floor((Date.now() - (d.last || Date.now())) / 86400000); // 試合をしないとランキングが下がる（1日ごとに2つ）
+  if (days >= 1) { d.decay = Math.min(100 - d.rank, days * 2); d.rank = Math.min(100, d.rank + d.decay); d.last += days * 86400000; } else d.decay = 0;
+  return d; }
+function crSave(d){ try { localStorage.setItem(CR_KEY, JSON.stringify({ rank: d.rank, best: d.best, w: d.w, l: d.l, streak: d.streak, last: d.last })); } catch (e) {} }
+function crTable(rank){ const t = []; let k = 0; for (let r = 1; r <= 100; r++) t.push(r === rank ? { r, me: true, name: myChar.name + '（あなた）' } : { r, name: CR_NAMES[k++] }); return t; }
+function showCareer(){
+  const d = crLoad(); crSave(d); career = { d };
+  // 相手：自分より少し上〜すぐ下の選手
+  const lo = Math.max(1, d.rank - 6), hi = Math.min(100, d.rank + 2), cand = crTable(d.rank).filter(x => !x.me && x.r >= lo && x.r <= hi);
+  const o = cand[Math.floor(Math.random() * cand.length)], base = shuffle(CHARS.filter(c => c !== myChar && !c.jr))[0];
+  career.opp = { rank: o.r, name: o.name, lv: o.r > 60 ? 0 : o.r > 20 ? 1 : 2, char: Object.assign({}, base, { name: o.name }) };
+  const el = document.getElementById('bracket'); menu.classList.add('hidden'); el.classList.remove('hidden');
+  const rows = crTable(d.rank).filter(x => Math.abs(x.r - d.rank) <= 5 || x.r <= 3);
+  el.innerHTML = `<div class="crHead"><small>ACE OPEN TOUR</small><h1>世界ランキング</h1><div class="crRank"><b>${d.rank}</b><span>位</span></div>
+      <div class="crStat">${d.w}勝 ${d.l}敗　最高 ${d.best}位${d.streak > 1 ? `　🔥${d.streak}連勝中` : ''}</div>${d.decay ? `<div class="crDecay">試合をしていない間に ${d.decay} 位さがりました</div>` : ''}</div>
+    <div class="round crList">${rows.map((x, i) => `${i > 0 && x.r - rows[i - 1].r > 1 ? '<div class="crGap">⋮</div>' : ''}<div class="mt${x.me ? ' me' : ''}${x.r === o.r ? ' opp' : ''}"><span>${x.r}位</span><span>${x.name}</span><span>${x.r === o.r ? '次の相手' : ''}</span></div>`).join('')}</div>
+    <div>次の相手：<b>${o.name}</b>（${o.r}位・CPU ${['やさしい', 'ふつう', 'つよい'][career.opp.lv]}）　3ゲーム先取の1セット</div>
+    <div class="row"><button id="brGo">試合開始 <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="brQuit" class="sub">やめる</button></div>`;
+  document.getElementById('brGo').onclick = () => { el.classList.add('hidden'); startMatch(); };
+  document.getElementById('brQuit').onclick = () => { crEnd(); el.classList.add('hidden'); toMenu(); };
+}
+function crEnd(){ if (career && career.keep) { gamesPerSet = career.keep.gps; level = career.keep.lv; } career = null; SETS_TO_WIN = 2; }
+function crAfter(won){ // 勝てば上がり、連勝でさらに上がる。負けると少し下がる
+  const d = career.d, o = career.opp, before = d.rank;
+  if (won) { d.streak++; d.w++; const gain = Math.round(2 + Math.min(6, d.streak) + Math.max(0, d.rank - o.rank) * 0.6 + (d.rank > 50 ? 2 : 0)); d.rank = Math.max(1, d.rank - gain); }
+  else { d.streak = 0; d.l++; d.rank = Math.min(100, d.rank + 1 + (o.rank > d.rank ? 2 : 0)); }
+  d.best = Math.min(d.best, d.rank); d.last = Date.now(); crSave(d);
+  return { before, after: d.rank }; }
 // ---- トーナメント（8人）と、試合後の表彰 ----
 let tour = null; // { slots:[8人], round:0..2, results:[[勝者...]], opp, roundName }
 const ROUND_NAME = ['準々決勝', '準決勝', '決勝'];
@@ -758,7 +812,7 @@ document.getElementById('rankOv').onclick = e => { if (e.target.id === 'rankOv')
 document.getElementById('rkClose').onclick = () => document.getElementById('rankOv').classList.add('hidden');
 document.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { rkTab = b.dataset.rk; renderRanking(); });
 function toMenu(){ wipe(toMenu0); }
-function toMenu0(){ musicStart('menu'); state = 'menu'; players = []; human = null; msgEl.textContent = ''; document.getElementById('result').classList.add('hidden'); menu.classList.remove('hidden'); }
+function toMenu0(){ crEnd(); document.getElementById('stamBox').classList.add('hidden'); musicStart('menu'); state = 'menu'; players = []; human = null; msgEl.textContent = ''; document.getElementById('result').classList.add('hidden'); menu.classList.remove('hidden'); }
 // ゲーム／セットが終わるたびの切り替え画面（斜めの帯がすべり込み、大きな文字がたたきつけられる）
 function gameCard(big, line, score, mine){
   if (online && net.role !== 'host') return false;
@@ -834,6 +888,11 @@ function matchOver(won){
     if (!won) { el.innerHTML = page('lose', 'DEFEAT', `${rName}で ${tour.opp.name} に敗退`, '😤', toM); tour = null; }
     else if (next.length === 1) { el.innerHTML = page('champ', 'CHAMPION', `${myChar.name} がトーナメント優勝！`, '🏆', toM); tour = null; }
     else { tour.alive = next; tour.round++; el.innerHTML = page('win', 'VICTORY', `${rName} 突破！ 次は ${ROUND_NAME[tour.round]}`, '🎾', '<button id="rsNext">次へ <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>'); win = 'round'; }
+  } else if (career) {
+    const r = crAfter(!!won), diff = r.before - r.after, ch = diff > 0 ? `${r.before}位 → <b>${r.after}位</b>（${diff}位アップ）` : diff < 0 ? `${r.before}位 → <b>${r.after}位</b>（${-diff}位ダウン）` : `${r.after}位のまま`;
+    const btn = '<button id="crNext">ツアーへ <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="crQuit" class="sub">メニューへ</button>';
+    el.innerHTML = won ? page('win', 'VICTORY', `世界ランキング ${ch}`, '📈', btn) : page('lose', 'DEFEAT', `世界ランキング ${ch}`, '📉', btn);
+    win = won ? 'round' : false;
   } else {
     el.innerHTML = won ? page('champ', 'VICTORY', `${myChar.name} の勝利！`, '🏆', toM) : page('lose', 'DEFEAT', `${teamName(1)} に敗れました`, '😤', toM);
   }
@@ -845,6 +904,8 @@ function matchOver(won){
   document.getElementById('rsRankBtn').onclick = () => showRanking();
   const m = document.getElementById('rsMenu'); if (m) m.onclick = () => toMenu();
   const n = document.getElementById('rsNext'); if (n) n.onclick = () => { el.classList.add('hidden'); state = 'menu'; showBracket(); };
+  const cn = document.getElementById('crNext'); if (cn) cn.onclick = () => { el.classList.add('hidden'); state = 'menu'; showCareer(); };
+  const cq = document.getElementById('crQuit'); if (cq) cq.onclick = () => { crEnd(); toMenu(); };
 }
 function countUp(el, to, delay){
   const t0 = performance.now() + delay * 1000, dur = 1100;
@@ -1385,7 +1446,8 @@ function hit(p, reach = 1.5){
     const center = lat0 < 0.35 ? (0.35 - lat0) / 0.35 : 0;
     const fast = Math.max(0, Math.min(1, (inSpd - 21) / 16));
     const slowK = Math.max(0.2, Math.min(1, (inSpd - 8) / 14)); // 緩い球はミスしにくい
-    const pressure = slowK * Math.min(1, Math.max(quick, center * 0.8, fast) + 0.25 * (quick + center + fast - Math.max(quick, center, fast)));
+    const tired = 1 - (p.stam ?? 1);
+    const pressure = Math.min(1, slowK * Math.min(1, Math.max(quick, center * 0.8, fast) + 0.25 * (quick + center + fast - Math.max(quick, center, fast))) + tired * 0.22) * (1 + tired * 0.5); // 疲れるとミスが増える
     if (Math.random() < pressure * 0.5 * (1.36 - 0.12 * stK(p, 'con')) * (slice ? 0.5 : 1) * (isVolley ? 1.3 - 0.1 * stK(p, 'vol') : 1)) { // スライスはミスが少ない // ミスの少なさで変わる
       const q = Math.random();
       close = q < 0.45 ? 'ctrl' : q < 0.8 ? 'float' : 'net';
@@ -1457,7 +1519,7 @@ function hit(p, reach = 1.5){
   techAdd(p, isSmash ? 'smash' : isAirK ? 'airk' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'stretchV' : 'reach') : drop ? 'drop' : lob ? 'lob' : slice ? 'slice' : isVolley ? 'volley' : power ? 'power' : 'stroke');
   if (approachShot && !mishit) techAdd(p, 'approach');
   p.tag = approachShot && !mishit ? 'アプローチ！' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'なんとか…！' : 'ギリギリ…') : slice && !isSmash ? (p.shot === 'fsl' || p.shot === 'bsl' ? '' : 'スライス') : close === 'ctrl' ? 'ブレた！' : drop && !isSmash ? 'ドロップ' : close === 'float' ? 'ふわっ…' : close === 'good' ? 'ナイス反応！' : mishit ? '詰まった！' : weak ? '正面…' : power ? '強打！' : '';
-  lastHitter = p; bounces = 0; isServe = false; rallyHits++;
+  lastHitter = p; bounces = 0; isServe = false; rallyHits++; p.stam = Math.max(0.05, (p.stam ?? 1) - 0.01 - 0.002 * Math.min(10, rallyHits)); // 打つたびに少し疲れる（ラリーが長いほど）
   hitFrom = { x: ball.x, y: ball.y };
   p.prepType = p.prepType && p.prepType === p.shot ? p.prepType : p.shot;
   p.fromPose = (p.prep || 0) > 0.3 && p.prepType === p.shot ? prepPose(p) : POSES[p.shot].back2;
@@ -1534,6 +1596,7 @@ function pointTo(team, reason){
   if ((a >= 4 || b >= 4) && Math.abs(a - b) >= 2) {
     const w = a > b ? 0 : 1;
     score.games[w]++; score.pts = [0, 0]; server = 1 - server;
+    for (const q of players) q.stam = Math.min(1, (q.stam ?? 1) + 0.07); // ゲームの合間に少し休める
     if (!score.sets) score.sets = [0, 0];
     const G = online ? 6 : gamesPerSet, g = score.games[w], o = score.games[1 - w];
     if (G === 1 ? g >= 1 : (g >= G && (g - o >= 2 || g > G))) {
@@ -1596,6 +1659,7 @@ function bouncePoint(){
 const ACC = 20, DEC = 26;
 function accelerate(p, dvx, dvy, dt){
   p.mvx = p.mvx || 0; p.mvy = p.mvy || 0;
+  const stm = p.stam ?? 1, fat = 1 - stm; dvx *= 1 - 0.14 * fat; dvy *= 1 - 0.14 * fat; dt *= 1 - 0.3 * fat; // 疲れると足が遅く、動き出しも鈍い
   const ex = dvx - p.mvx, ey = dvy - p.mvy, e = Math.hypot(ex, ey);
   if (e > 1e-6) {
     const speedingUp = Math.hypot(dvx, dvy) > Math.hypot(p.mvx, p.mvy) && (dvx * p.mvx + dvy * p.mvy) >= 0;
@@ -2410,6 +2474,9 @@ function render3d(){
     const mt = myTeam(), ot = 1 - mt, cn = t => players.filter(p => p.team === t && p.char).map(p => p.char.name).join('・'), nm = t => online ? (t === 0 ? '青' : '赤') + (t === mt ? '(あなた)' : '') : (cn(t) || (t === 0 ? 'あなた' : 'CPU'));
     const sets = score.sets || [0, 0];
     const ptS = (a >= 3 && b >= 3) ? (a === b ? 'デュース' : 'Ad ' + nm(a > b ? 0 : 1)) : `${names[Math.min(score.pts[mt], 3)]} - ${names[Math.min(score.pts[ot], 3)]}`;
+    { const sbx = document.getElementById('stamBox'), me = human, op = players.find(q => q.team !== (human ? human.team : 0));
+      if (me && op && !online) { sbx.classList.remove('hidden'); const bar = (q, lb) => { const v = q.stam ?? 1, c = v > 0.6 ? '#4ade80' : v > 0.3 ? '#facc15' : '#ef4444'; return `<div class="sb">${lb}<div class="bar"><i style="width:${(v * 100).toFixed(0)}%;background:${c}"></i></div></div>`; };
+        sbx.innerHTML = bar(me, '体力') + bar(op, '相手'); } else sbx.classList.add('hidden'); }
     hud.innerHTML = `${nm(mt)} <small>セット</small><b>${sets[mt]}-${sets[ot]}</b> <small>ゲーム</small><b>${score.games[mt]}-${score.games[ot]}</b> ${nm(ot)}　|　${ptS}　🎾${nm(server)}のサーブ${faults ? '（2nd）' : ''}`;
   }
 }
@@ -2577,6 +2644,12 @@ function viewerUpdate(dt){
   const p = human, a = vw.act; dt *= vw.speed; vw.t += dt; const t = vw.t;
   if (t > VW_LEN[a]) { if (vw.loop) vwStart(a); return; }
   p.st += dt; p.jumpT += dt; p.lungeT += dt; p.fallT += dt; p.label -= dt;
+  { // 体力：走るほど減り、ポイントの合間に少し戻る
+    if (p.stam === undefined) p.stam = 1;
+    const v = Math.hypot(p.mvx || 0, p.mvy || 0);
+    if (state === 'rally') p.stam -= dt * (0.004 + 0.022 * Math.min(1, v / 7)) * (1.15 - 0.05 * stK(p, 'spd'));
+    else if (state === 'dead' || state === 'serve') p.stam += dt * 0.018;
+    p.stam = Math.max(0.05, Math.min(1, p.stam)); }
   const run = (vx, vy, spd) => { p.mv = Math.min(1, (p.mv || 0) + dt * 6); p.walk += dt * spd * 3.8; p.vxs = vx; p.vys = vy; };
   const label = (txt) => { if (vwOnce('lb')) { p.label = 1.2; p.tag = ''; } };
   // 打つまで準備（テイクバック）→ スイング
