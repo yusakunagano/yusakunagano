@@ -2194,7 +2194,7 @@ function buildRig(p){
     const ex = new THREE.Group(); ex.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(ex);
     for (const sx of [-1, 1]) { const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), skin); ear.scale.set(0.014, 0.032, 0.023); ear.position.set(sx * 0.127, -0.022, 0.004); ear.rotation.y = sx * 0.35; ear.castShadow = true; ex.add(ear); }
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.032, 3), skin); nose.rotation.x = -Math.PI / 2; nose.scale.set(0.85, 1, 1.5); nose.position.set(0, -0.016, -0.124); ex.add(nose); }
-  const ua = [limbMesh(0.045, skin), limbMesh(0.045, skin)], sleeves = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)], fa = [limbMesh(0.04, skin), limbMesh(0.04, skin)];
+  const ua = [limbMesh(0.045, skin), limbMesh(0.045, skin)], sleeves = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)], fa = [limbMesh(0.046, skin, geoCylT), limbMesh(0.046, skin, geoCylT)];
   const fistGeo = new THREE.SphereGeometry(0.048, 14, 10).scale(0.85, 1.1, 0.95), fists = [0, 1].map(() => { // 手：手のひら・4本の曲げた指・親指で握った形
     const hg = new THREE.Group(), pt = (x, y, z) => new V3(x, y, z);
     const seg = (a, b, rad) => { const m = new THREE.Mesh(geoCyl, skin); const d = new V3().subVectors(b, a); m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(rad, d.length(), rad); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); m.castShadow = true; hg.add(m); const j = new THREE.Mesh(geoSph, skin); j.scale.setScalar(rad); j.position.copy(b); hg.add(j); };
