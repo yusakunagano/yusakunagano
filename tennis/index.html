@@ -1929,6 +1929,7 @@ const scene = new THREE.Scene();
   }
   const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.anisotropy = 4;
   scene.background = tex;
+  new THREE.TextureLoader().load('img/sky.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = renderer.outputEncoding; scene.background = t; }); // 本物の空の写真（360度パノラマ）
 }
 scene.fog = new THREE.Fog('#cfe3f2', 70, 140);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 300);
