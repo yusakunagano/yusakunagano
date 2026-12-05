@@ -472,9 +472,9 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
 document.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { pos = b.dataset.pos; sel('[data-pos]', b); });
 // コートの種類：はずみ方・球の速さ・スピンの効き方がちがう
 const SURF = {
-  hard: { name: 'ハード', out: '#3f7cc4', inn: '#2f66ad', bz: 1, keep: 1, kick: 1, slice: 1, run: 1, note: 'クセが少ない標準のコート' },
-  clay: { name: 'クレー', out: '#c8693e', inn: '#bb5a30', bz: 1.12, keep: 0.84, kick: 1.15, slice: 0.95, run: 0.94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
-  grass: { name: '芝', out: '#2f5f29', inn: '#36702f', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
+  hard: { name: 'ハード', out: '#4a6f99', inn: '#3c5f88', bz: 1, keep: 1, kick: 1, slice: 1, run: 1, note: 'クセが少ない標準のコート' },
+  clay: { name: 'クレー', out: '#b06b4d', inn: '#a25e42', bz: 1.12, keep: 0.84, kick: 1.15, slice: 0.95, run: 0.94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
+  grass: { name: '芝', out: '#3b5a35', inn: '#42653b', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
 };
 let surf = 'hard', surfSel = 'random';
 const surfNote = () => { const n = document.getElementById('surfNote'); if (n) n.textContent = surfSel === 'random' ? '試合ごとにハード・クレー・芝からえらぶ' : SURF[surfSel].note; };
@@ -2077,11 +2077,11 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
       }
     }
   };
-  const SX = sideX + 2.6, BZ = HL + 4.6; // 左右は少し離して、前後は壁のすぐ外
+  const SX = sideX + 4.4, BZ = HL + 6.2; // 左右は少し離して、前後は壁のすぐ外
   addStand(0, -BZ, SX * 2, 0); addStand(0, BZ, SX * 2, Math.PI);
   for (const sx of [-1, 1]) addStand(sx * SX, 0, BZ * 2, -sx * Math.PI / 2);
   // 左右の通路の床
-  for (const sx of [-1, 1]) { const fl = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, BZ * 2), M('#203a2b')); fl.position.set(sx * (sideX + 1.3), 0.02, 0); scene.add(fl); }
+  for (const sx of [-1, 1]) { const fl = new THREE.Mesh(new THREE.BoxGeometry(SX - sideX, 0.05, BZ * 2), M('#203a2b')); fl.position.set(sx * (sideX + SX) / 2, 0.02, 0); scene.add(fl); }
   // 屋根：上をぐるりと囲む白い骨組みのひさし
   { const top = 1.1 + rows * RH + 1.6, white = M('#f4f6f8', { roughness: 0.45, emissive: '#555a60' }), panel = new THREE.MeshStandardMaterial({ color: '#dfe6ec', transparent: true, opacity: 0.55, roughness: 0.4, side: THREE.DoubleSide });
     const outX = SX + rows * RD + 0.6, outZ = BZ + rows * RD + 0.6, IN = 5.5;
