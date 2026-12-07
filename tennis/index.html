@@ -12,6 +12,7 @@
 <script src="lib/SkeletonUtils.js"></script>
 <script src="models/body.js"></script>
 <script src="models/head.js"></script>
+<script src="models/hand.js"></script>
 <style>
   html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
   #wrap{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
@@ -2196,6 +2197,10 @@ function driveBody(R, J, ref, hsc){
   for (const [n, [a, c, rk]] of Object.entries(BODY_REST.B)) { const B = R.body.bones[n]; if (!B || !J[a] || !J[c]) continue;
     frameM(_m1, new V3().subVectors(J[c], J[a]), ref[rk]).multiply(B.inv0); _q.setFromRotationMatrix(_m1);
     B.b.quaternion.copy(_q).multiply(B.q0); B.b.position.copy(J[a]); B.b.scale.copy(B.s0).multiplyScalar(hsc); } }
+let HAND_GEO = null; // Blenderで作った手（手のひら・指・親指が一体）
+function setHandModel(hg, skin){ if (!HAND_GEO || hg.userData.blend) return; const mt = (hg.children[0] && hg.children[0].material) || skin;
+  while (hg.children.length) hg.remove(hg.children[0]); const m = new THREE.Mesh(HAND_GEO, mt); m.castShadow = true; hg.add(m); hg.userData.blend = true; }
+try { if (THREE.GLTFLoader && window.HAND_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HAND_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { gl.scene.traverse(o => { if (o.isMesh && !HAND_GEO) HAND_GEO = o.geometry; }); for (const R of rigs) if (R.fists) R.fists.forEach(f => setHandModel(f)); }); } catch (e) {}
 let HEAD_MODEL = false; // Blenderで作った頭（あご・頬骨・鼻・耳が一体）
 try { if (THREE.GLTFLoader && window.HEAD_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HEAD_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { let geo = null; gl.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry; }); if (!geo) return;
   HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head) { R.head.geometry = geo; const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
@@ -2296,6 +2301,7 @@ function buildRig(p){
     const palm = new THREE.Mesh(geoSph, skin); palm.scale.set(0.038, 0.042, 0.02); palm.position.set(0, 0.028, 0.006); palm.castShadow = true; hg.add(palm);
     [[-0.021, 0.9], [-0.007, 1], [0.007, 0.97], [0.021, 0.82]].forEach(([x, L]) => { const k0 = pt(x, 0.058, 0.008), k1 = pt(x, 0.058 + 0.022 * L, -0.008), k2 = pt(x, 0.05 + 0.018 * L, -0.026); const j0 = new THREE.Mesh(geoSph, skin); j0.scale.setScalar(0.0095); j0.position.copy(k0); hg.add(j0); seg(k0, k1, 0.0092); seg(k1, k2, 0.0085); });
     seg(pt(0.026, 0.018, 0.0), pt(0.027, 0.045, -0.022), 0.0105); seg(pt(0.027, 0.045, -0.022), pt(0.012, 0.058, -0.03), 0.009); // 親指
+    if (HAND_GEO) setHandModel(hg, skin);
     return hg; });
   const hands = [ball3(0.04, skin), ball3(0.04, skin)], elbows = [ball3(0.045, skin), ball3(0.045, skin)], shoulders = [ball3(0.06, shirt), ball3(0.06, shirt)], traps = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)];
   const th = [limbMesh(0.078, skin, geoCylT2), limbMesh(0.078, skin, geoCylT2)], sh = [limbMesh(0.06, skin, geoCylT), limbMesh(0.06, skin, geoCylT)], knees = [ball3(0.06, skin), ball3(0.06, skin)];
