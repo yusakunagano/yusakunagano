@@ -11,6 +11,7 @@
 <script src="models/shoe.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
 <script src="models/body.js"></script>
+<script src="models/head.js"></script>
 <style>
   html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
   #wrap{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
@@ -2153,7 +2154,7 @@ function headDeform(g, r){ const pa = g.attributes.position;
     if (y < -0.55) z -= 0.07 * low; // あごを少し前へ
     pa.setXYZ(i, x * r, y * r, z * r); }
   g.computeVertexNormals(); return g; }
-const HEAD_GEO = headDeform(new THREE.SphereGeometry(1, 28, 20), 1); // 写真がある選手は、顔に写真を貼る
+let HEAD_GEO = headDeform(new THREE.SphereGeometry(1, 28, 20), 1); // 写真がある選手は、顔に写真を貼る
 const geoCyl = new THREE.CylinderGeometry(1, 1, 1, 20);
 const geoSph = new THREE.SphereGeometry(1, 20, 14);
 const geoCylT = new THREE.CylinderGeometry(0.68, 1, 1, 20), geoCylT2 = new THREE.CylinderGeometry(0.8, 1, 1, 20); // 先に向けて細くなる（太もも→ひざ、ふくらはぎ→足首）
@@ -2195,6 +2196,9 @@ function driveBody(R, J, ref, hsc){
   for (const [n, [a, c, rk]] of Object.entries(BODY_REST.B)) { const B = R.body.bones[n]; if (!B || !J[a] || !J[c]) continue;
     frameM(_m1, new V3().subVectors(J[c], J[a]), ref[rk]).multiply(B.inv0); _q.setFromRotationMatrix(_m1);
     B.b.quaternion.copy(_q).multiply(B.q0); B.b.position.copy(J[a]); B.b.scale.copy(B.s0).multiplyScalar(hsc); } }
+let HEAD_MODEL = false; // Blenderで作った頭（あご・頬骨・鼻・耳が一体）
+try { if (THREE.GLTFLoader && window.HEAD_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HEAD_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { let geo = null; gl.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry; }); if (!geo) return;
+  HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head) { R.head.geometry = geo; const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
 try { if (THREE.GLTFLoader && THREE.SkeletonUtils && window.BODY_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.BODY_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { BODY_GLB = gl.scene; for (const R of rigs) if (R.p && R.g) setBody(R); }); } catch (e) {}
 function setShoeModel(sg, p){ // Blenderで作った靴に差し替える（ラインの色はチームで変える）
   while (sg.children.length) sg.remove(sg.children[0]);
@@ -2282,7 +2286,7 @@ function buildRig(p){
     head.add(fm); head.children.forEach(c => { if (c !== fm) c.visible = false; }); // 描いた目や口は隠す
   }
   { // 耳と三角の鼻（写真の顔の上にも付ける）
-    const ex = new THREE.Group(); ex.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(ex);
+    const ex = new THREE.Group(); ex.name = 'exParts'; ex.visible = !HEAD_MODEL; ex.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(ex);
     for (const sx of [-1, 1]) { const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), skin); ear.scale.set(0.014, 0.032, 0.023); ear.position.set(sx * 0.127, -0.022, 0.004); ear.rotation.y = sx * 0.35; ear.castShadow = true; ex.add(ear); }
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.032, 3), skin); nose.rotation.x = -Math.PI / 2; nose.scale.set(0.85, 1, 1.5); nose.position.set(0, -0.016, -0.124); ex.add(nose); }
   const ua = [limbMesh(0.045, skin), limbMesh(0.045, skin)], sleeves = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)], fa = [limbMesh(0.046, skin, geoCylT), limbMesh(0.046, skin, geoCylT)];

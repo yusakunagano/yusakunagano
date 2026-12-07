@@ -40,13 +40,23 @@ me.skin_vertices[0].data[names.index('pelvis')].use_root=True
 sub=ob.modifiers.new('sub','SUBSURF'); sub.levels=2
 bpy.ops.object.modifier_apply(modifier='skin'); bpy.ops.object.modifier_apply(modifier='sub')
 for m in (mSkin,mShirt,mShorts): me.materials.append(m)
+# 服の境目で面を切ってから色を分ける（ギザギザ防止）
+bm=bmesh.new(); bm.from_mesh(me)
+def cut(co,no):
+    g=bm.verts[:]+bm.edges[:]+bm.faces[:]; bmesh.ops.bisect_plane(bm,geom=g,plane_co=co,plane_no=no)
+cut(Vector((0,0,0.86)),Vector((0,0,1))); cut(Vector((0,0,0.62)),Vector((0,0,1))); cut(Vector((0,0,1.37)),Vector((0,0,1)))
+SL={}
+for n,s in (('R',1),('L',-1)):
+    a=B(*J['sho'+n]); b=B(*J['elb'+n]); d=(b-a).normalized(); p=a+(b-a)*0.42; SL[n]=(p,d); cut(p,d)
+bm.to_mesh(me); bm.free()
 for p in me.polygons:
-    c=p.center; x,y=abs(c.x),c.z  # ゲームのx, 高さ
+    c=p.center; x,y=abs(c.x),c.z
     idx=0
     if y>1.37: idx=0
-    elif x<=0.25 and 0.86<y<=1.37: idx=1        # シャツ（胴）
-    elif x>0.25 and y>1.12 and x<0.33: idx=1     # 半袖
-    elif x<=0.24 and 0.6<y<=0.86: idx=2          # ショーツ
+    elif x>0.2 and y>0.95:
+        pp,d=SL['R' if c.x>0 else 'L']; idx=1 if (c-pp).dot(d)<0 else 0
+    elif x<=0.2 and 0.86<y<=1.37: idx=1
+    elif x<=0.24 and 0.62<y<=0.86: idx=2
     p.material_index=idx; p.use_smooth=True
 # 骨（親子なし。ゲーム側で1本ずつ位置と向きを決める）
 arm=bpy.data.armatures.new('Rig'); ao=bpy.data.objects.new('Rig',arm); sc.collection.objects.link(ao)
