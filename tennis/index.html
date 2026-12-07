@@ -2523,7 +2523,7 @@ function updateRig(R){
     { // 体の反対側へ手を伸ばすときは、胸の前を通す（腕が背中に回らないように）
       const C0 = W(0, 0, 1.0), fW = W(tws, twc, 1.0).sub(C0).normalize(), rW = W(twc, -tws, 1.0).sub(C0).normalize();
       const rel = H.clone().sub(C0), cross = Math.max(0, -rel.dot(rW) * Math.sign(sa)), minF = 0.2 + 0.35 * cross, f0 = rel.dot(fW);
-      if (f0 < minF) { H.addScaledVector(fW, minF - f0); dir.subVectors(H, S0); d = Math.min(dir.length(), L1 + L2 - 0.002); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
+      if (f0 < minF) { H.addScaledVector(fW, (minF - f0) * 0.5); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), L1 + L2 - 0.002); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
     const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
     // 肘の向き：ふだんは外・後ろ・下。サーブ／スマッシュの右腕は肘を高く上げて曲げる（外・上）
     const eu = i === 0 ? (pose.eu || 0) : 0;
