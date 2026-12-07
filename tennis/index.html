@@ -2550,12 +2550,12 @@ function updateRig(R){
     const gp = f0.clone().addScaledVector(yAx, -f0.dot(yAx)); if (gp.lengthSq() > 1e-4) gy.lerp(gp.normalize(), 0.25).normalize(); // 手首が無理に曲がらないよう少しだけ前腕へ寄せる
     const gz = new V3().crossVectors(yAx, gy);
     R.fists[0].userData.basis = [yAx.clone(), gy, gz];
-    const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, -0.012);
+    const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, 0.012); // 右手にするため手を鏡写しにしている（親指が柄の左側へ回る）
     Cp.copy(loopC).addScaledVector(yAx, 0.48); Hp.copy(loopC).addScaledVector(yAx, -0.04); } // 全長およそ68cm（グリップエンドは小指のすぐ下）
   R.racket.position.copy(Cp);
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
   for (const [i, fs] of R.fists.entries()) { // 手の向き：前腕の先に、柄を横切るように握る
-    if (i === 0 && fs.userData.basis) { const [bx, by, bz] = fs.userData.basis; fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz)); continue; }
+    if (i === 0 && fs.userData.basis) { const [bx, by, bz] = fs.userData.basis; fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz)); fs.scale.set(1, 1, -1); continue; }
     const fy = fs.userData.fd; let fx = yAx.clone().addScaledVector(fy, -yAx.dot(fy)); if (fx.lengthSq() < 1e-4) fx = new V3(1, 0, 0); fx.normalize(); if (i === 1) fx.negate();
     fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, fy, new V3().crossVectors(fx, fy))); }
   if (p.throwT !== undefined && p.throwT > 0.12) { // 振り下ろした手からラケットが離れ、地面にたたきつけられて曲がる
