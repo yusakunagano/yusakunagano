@@ -13,6 +13,7 @@
 <script src="models/body.js"></script>
 <script src="models/head.js"></script>
 <script src="models/hand.js"></script>
+<script src="models/stadium.js"></script>
 <style>
   html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
   #wrap{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
@@ -2060,9 +2061,10 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
 
 // スタジアム（壁・観客席・看板・審判台）
 {
+  const oldSt = new THREE.Group(); scene.add(oldSt); // Blenderの会場が読めたら消す（読めない時の予備）
   const wallMat = M('#1c3a2a');
   const backZ = -HL - 4.2, sideX = DW + 2.6;
-  const wall = (w, x, z, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, 0.3), wallMat); m.position.set(x, 0.55, z); m.rotation.y = ry; m.receiveShadow = true; scene.add(m); };
+  const wall = (w, x, z, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, 0.3), wallMat); m.position.set(x, 0.55, z); m.rotation.y = ry; m.receiveShadow = true; oldSt.add(m); };
   wall(sideX * 2 + 0.3, 0, backZ, 0); wall(HL * 2 + 8.4, -sideX, 0, Math.PI / 2); wall(HL * 2 + 8.4, sideX, 0, Math.PI / 2);
   // 看板
   const ac = document.createElement('canvas'); ac.width = 256; ac.height = 64;
@@ -2072,18 +2074,19 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
   for (let i = -3; i <= 3; i += 2) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.15), adMat); b.position.set(i * 2.2, 0.45, backZ + 0.6); b.castShadow = true; scene.add(b); }
   // 観客席：コートを四方から囲むすり鉢状のスタジアム（濃い緑の段に、ぎっしりの観客）
   const standMat = M('#5f7068'), standMat2 = M('#516159'); // グレーと濃い緑の間
-  const rows = 16, RH = 0.55, RD = 0.78, bodies = [], heads = [];
+  const AISLE_X = [-13, -6, 6, 13], AISLE_Z = [-12, -5, 5, 12], rows = 16, RH = 0.55, RD = 0.78, bodies = [], heads = [];
   const addStand = (cx, cz, len, ry, nr = rows) => {
     for (let r = 0; r < nr; r++) {
       const st = new THREE.Mesh(new THREE.BoxGeometry(len + r * RD * 2, RH, RD), r % 2 ? standMat : standMat2); // 上の段ほど長く（角がつながる）
       const off = RD * r + 0.6, y = 1.1 + r * RH;
       const dx = Math.sin(ry) * off, dz = Math.cos(ry) * off;
-      st.position.set(cx - dx, y - 0.24, cz - dz); st.rotation.y = ry; st.receiveShadow = true; scene.add(st);
+      st.position.set(cx - dx, y - 0.24, cz - dz); st.rotation.y = ry; st.receiveShadow = true; oldSt.add(st);
       const L = len + r * RD * 2;
       for (let k = 0; k < L / 0.48; k++) {
         if (Math.random() < 0.06) continue;
         const t = -L / 2 + 0.24 + k * 0.48 + (Math.random() - .5) * 0.08;
         const px = cx - dx + Math.cos(ry) * t, pz = cz - dz - Math.sin(ry) * t;
+        if (Math.abs(Math.sin(ry)) < 0.5 ? AISLE_X.some(a => Math.abs(px - a) < 0.6) : AISLE_Z.some(a => Math.abs(pz - a) < 0.6)) continue; // 通路の階段には座らせない
         bodies.push([px, y + 0.2, pz]); heads.push([px, y + 0.5, pz]);
       }
     }
@@ -2092,12 +2095,12 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
   addStand(0, -BZ, SX * 2, 0); addStand(0, BZ, SX * 2, Math.PI);
   for (const sx of [-1, 1]) addStand(sx * SX, 0, BZ * 2, -sx * Math.PI / 2);
   // 左右の通路の床
-  for (const sx of [-1, 1]) { const fl = new THREE.Mesh(new THREE.BoxGeometry(SX - sideX, 0.05, BZ * 2), M('#203a2b')); fl.position.set(sx * (sideX + SX) / 2, 0.02, 0); scene.add(fl); }
+  for (const sx of [-1, 1]) { const fl = new THREE.Mesh(new THREE.BoxGeometry(SX - sideX, 0.05, BZ * 2), M('#203a2b')); fl.position.set(sx * (sideX + SX) / 2, 0.02, 0); oldSt.add(fl); }
   // 前後の大きなスタンドの屋根と柱（黒い鉄骨）
   for (const sz of [-1, 1]) { const top = 1.1 + rows * RH + 2.2, zr = sz * (BZ + rows * RD * 0.5 + 0.6), steel = M('#3a3f45', { metalness: 0.5, roughness: 0.5 }), W3 = SX * 2 + 4;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(W3, 0.25, rows * RD + 2.5), steel); roof.position.set(0, top, zr); scene.add(roof);
-    for (let i = -4; i <= 4; i++) { const x = i * W3 / 9; const col = new THREE.Mesh(new THREE.BoxGeometry(0.25, top, 0.25), steel); col.position.set(x, top / 2, sz * (BZ + rows * RD + 0.3)); scene.add(col);
-      const tr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, rows * RD + 2.5), steel); tr.position.set(x, top - 0.4, zr); scene.add(tr); } }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(W3, 0.25, rows * RD + 2.5), steel); roof.position.set(0, top, zr); oldSt.add(roof);
+    for (let i = -4; i <= 4; i++) { const x = i * W3 / 9; const col = new THREE.Mesh(new THREE.BoxGeometry(0.25, top, 0.25), steel); col.position.set(x, top / 2, sz * (BZ + rows * RD + 0.3)); oldSt.add(col);
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, rows * RD + 2.5), steel); tr.position.set(x, top - 0.4, zr); oldSt.add(tr); } }
   const bodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.42, 0.26), M('#ffffff'), bodies.length);
   const headIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), M('#ffffff'), heads.length);
   const mtx = new THREE.Matrix4(), col = new THREE.Color();
@@ -2135,7 +2138,15 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.9), cm); seat.position.y = 1.86; chair.add(seat);
   const backr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.9), cm); backr.position.set(0.42, 2.3, 0); chair.add(backr);
   chair.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  chair.position.set(DW + 1.3, 0, 0); scene.add(chair);
+  chair.position.set(DW + 1.3, 0, 0); oldSt.add(chair);
+  try { if (THREE.GLTFLoader && window.STADIUM_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.STADIUM_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { // Blenderで作った会場
+    const sbc = document.createElement('canvas'); sbc.width = 512; sbc.height = 184; const sg = sbc.getContext('2d'); sg.fillStyle = '#0d1a2e'; sg.fillRect(0, 0, 512, 184);
+    sg.fillStyle = '#ffffff'; sg.font = 'bold italic 64px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('ACE OPEN', 256, 78); sg.fillStyle = '#dfff3a'; sg.font = 'bold 30px sans-serif'; sg.fillText('CENTRE COURT', 256, 140);
+    gl.scene.traverse(m => { if (!m.isMesh) return; m.receiveShadow = true; m.material.side = THREE.DoubleSide;
+      if (m.material.name === 'ChairW' || m.material.name === 'ChairB') m.castShadow = true;
+      if (m.material.name === 'Screen') m.visible = false; });
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sbc) })); scr.position.set(0, 8.385, -(HL + 6.2 + 3.2) + 0.06); gl.scene.add(scr);
+    scene.remove(oldSt); scene.add(gl.scene); }); } catch (e) {}
 }
 
 // ボール
