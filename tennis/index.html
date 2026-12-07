@@ -14,6 +14,7 @@
 <script src="models/head.js"></script>
 <script src="models/hand.js"></script>
 <script src="models/stadium.js"></script>
+<script src="models/props.js"></script>
 <style>
   html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
   #wrap{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
@@ -2033,12 +2034,13 @@ cline(-SW, -SL, SW, -SL); cline(-SW, SL, SW, SL); cline(0, -SL, 0, SL);
 cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
 
 // ネット
+const netOld = new THREE.Group(); netOld.add(netOld); let NET_TEX = null;
 {
   const L = DW + 0.9, H = 1.07;
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'); g.strokeStyle = 'rgba(20,20,20,.85)'; g.lineWidth = 3;
   g.strokeRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(L * 2 / 0.08, H / 0.08);
+  const tex = NET_TEX = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(L * 2 / 0.08, H / 0.08);
   const geo = new THREE.PlaneGeometry(L * 2, H, 40, 1);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -2047,18 +2049,38 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
   }
   geo.translate(0, H / 2, 0);
   const net = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, alphaTest: 0.05, color: '#222' }));
-  net.castShadow = true; scene.add(net);
+  net.castShadow = true; netOld.add(net);
   const tapeMat = M('#ffffff');
   for (const s of [-1, 1]) {
     const len = Math.hypot(L, H - NET_H);
     const t = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, 0.03), tapeMat);
-    t.position.set(s * L / 2, (H + NET_H) / 2 - 0.02, 0); t.rotation.z = s * Math.atan2(H - NET_H, L); t.castShadow = true; scene.add(t);
+    t.position.set(s * L / 2, (H + NET_H) / 2 - 0.02, 0); t.rotation.z = s * Math.atan2(H - NET_H, L); t.castShadow = true; netOld.add(t);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, H + 0.05, 12), M('#2f4f3a', { metalness: 0.4, roughness: 0.4 }));
-    post.position.set(s * L, (H + 0.05) / 2, 0); post.castShadow = true; scene.add(post);
+    post.position.set(s * L, (H + 0.05) / 2, 0); post.castShadow = true; netOld.add(post);
   }
-  const band = new THREE.Mesh(new THREE.BoxGeometry(0.05, NET_H, 0.02), tapeMat); band.position.set(0, NET_H / 2, 0); scene.add(band);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.05, NET_H, 0.02), tapeMat); band.position.set(0, NET_H / 2, 0); netOld.add(band);
 }
 
+// Blenderで作った小物（観客・線審・ボールパーソン・看板・ネット・ボール・髪型）
+const STAFF = { ads: [], people: [], crowd: null, adMat: null }; let PROPS = null;
+function applyHair(R){ // 髪をBlenderの髪型に差し替える（頭の子にするので首の動きについてくる）
+  if (!PROPS || R.blendHair || !R.head || !R.hair) return; const ch = (R.p && R.p.char) || {}, st = ch.hair || 'short', mt = R.hair.material;
+  const add = n => { const o = PROPS.getObjectByName(n); if (!o) return; const c = o.clone(); c.traverse(m => { if (m.isMesh) { m.material = mt; m.castShadow = true; } }); R.head.add(c); };
+  add('Hair_' + (['short', 'crop', 'curly', 'bob', 'long', 'bun'].includes(st) ? st : 'short')); if (st === 'long') add('Hair_longTail'); if (st === 'bun') add('Hair_bunBall');
+  for (const h of [R.hair, R.hairB, R.hairX]) if (h) h.visible = false; R.blendHair = true; }
+function applyProps(){
+  const o = n => PROPS.getObjectByName(n), geoOf = n => { let g = null; o(n).traverse(m => { if (m.isMesh && !g) g = m.geometry; }); return g; };
+  if (STAFF.crowd) { STAFF.crowd[0].geometry = geoOf('SpecBody'); STAFF.crowd[1].geometry = geoOf('SpecHead'); }
+  for (const b of STAFF.ads) { const g = new THREE.Group(); g.position.set(b.position.x, 0, b.position.z); const fr = o('AdBoard').clone(), fc = o('AdFace').clone(); fc.material = STAFF.adMat.clone(); fc.material.map = STAFF.adMat.map.clone(); fc.material.map.wrapT = THREE.RepeatWrapping; fc.material.map.repeat.y = -1; fc.material.map.needsUpdate = true;
+    fr.traverse(m => { if (m.isMesh) { m.material = M('#1b2a4a', { roughness: 0.6 }); m.castShadow = true; } }); g.add(fr, fc); scene.add(g); b.visible = false; }
+  for (const P of STAFF.people) { const src = o(P.kind === 'judge' ? 'Judge' : 'Kid').clone(); src.traverse(m => { if (!m.isMesh) return; m.castShadow = true;
+      m.material = { Top: P.top, Low: P.low, Skin: P.sk, Cap: P.kind === 'judge' ? M('#e8e2d0') : P.top, Chair: M('#3a3f45'), Shoe: M('#f2f2f2') }[m.material.name] || m.material; });
+    while (P.g.children.length) P.g.remove(P.g.children[0]); P.g.add(src); }
+  { const nt = o('Net').clone(); nt.material = new THREE.MeshStandardMaterial({ map: NET_TEX, transparent: true, side: THREE.DoubleSide, alphaTest: 0.05, color: '#222' }); nt.castShadow = true;
+    const nf = o('NetFrame').clone(); nf.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material = m.material.name === 'Tape' ? M('#ffffff') : M('#2f4f3a', { metalness: 0.4, roughness: 0.4 }); } });
+    scene.remove(netOld); scene.add(nt, nf); }
+  ballMesh.geometry = geoOf('Ball'); { const sm = o('BallSeam').clone(); sm.material = M('#f4f4f4', { roughness: 0.8 }); ballMesh.add(sm); }
+  for (const R of rigs) applyHair(R); }
 // スタジアム（壁・観客席・看板・審判台）
 {
   const oldSt = new THREE.Group(); scene.add(oldSt); // Blenderの会場が読めたら消す（読めない時の予備）
@@ -2071,7 +2093,8 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
   const ag = ac.getContext('2d'); ag.fillStyle = '#1b2a4a'; ag.fillRect(0, 0, 256, 64);
   ag.fillStyle = '#ffffff'; ag.font = 'bold italic 34px sans-serif'; ag.textAlign = 'center'; ag.textBaseline = 'middle'; ag.fillText('ACE OPEN', 128, 34);
   const adMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(ac), roughness: 0.6 });
-  for (let i = -3; i <= 3; i += 2) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.15), adMat); b.position.set(i * 2.2, 0.45, backZ + 0.6); b.castShadow = true; scene.add(b); }
+  for (let i = -3; i <= 3; i += 2) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.15), adMat); b.position.set(i * 2.2, 0.45, backZ + 0.6); b.castShadow = true; scene.add(b); STAFF.ads.push(b); }
+  STAFF.adMat = adMat;
   // 観客席：コートを四方から囲むすり鉢状のスタジアム（濃い緑の段に、ぎっしりの観客）
   const standMat = M('#5f7068'), standMat2 = M('#516159'); // グレーと濃い緑の間
   const AISLE_X = [-13, -6, 6, 13], AISLE_Z = [-12, -5, 5, 12], rows = 16, RH = 0.55, RD = 0.78, bodies = [], heads = [];
@@ -2087,7 +2110,7 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
         const t = -L / 2 + 0.24 + k * 0.48 + (Math.random() - .5) * 0.08;
         const px = cx - dx + Math.cos(ry) * t, pz = cz - dz - Math.sin(ry) * t;
         if (Math.abs(Math.sin(ry)) < 0.5 ? AISLE_X.some(a => Math.abs(px - a) < 0.6) : AISLE_Z.some(a => Math.abs(pz - a) < 0.6)) continue; // 通路の階段には座らせない
-        bodies.push([px, y + 0.2, pz]); heads.push([px, y + 0.5, pz]);
+        bodies.push([px, y + 0.2, pz, ry + Math.PI]); heads.push([px, y + 0.5, pz, ry + Math.PI]);
       }
     }
   };
@@ -2106,9 +2129,10 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
   const mtx = new THREE.Matrix4(), col = new THREE.Color();
   const shirtCols = ['#ffffff', '#f4f1ea', '#dfe7f0', '#c9dcf2', '#2f3b52', '#e9d8a6', '#9fb8d6', '#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#e67e22', '#1abc9c', '#fd79a8', '#34495e']; // 白っぽい服と、色とりどりの服をまぜる
   const skinCols = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-  bodies.forEach((b, i) => { mtx.setPosition(b[0], b[1], b[2]); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0])); });
-  heads.forEach((b, i) => { mtx.setPosition(b[0], b[1], b[2]); headIM.setMatrixAt(i, mtx); headIM.setColorAt(i, col.set(skinCols[(Math.random() * skinCols.length) | 0])); });
-  scene.add(bodyIM, headIM);
+  const qy = new THREE.Quaternion(), one = new V3(1, 1, 1);
+  bodies.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0])); });
+  heads.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); headIM.setMatrixAt(i, mtx); headIM.setColorAt(i, col.set(skinCols[(Math.random() * skinCols.length) | 0])); });
+  scene.add(bodyIM, headIM); STAFF.crowd = [bodyIM, headIM];
   // コートのまわりの人：線審（いすに座る）とボールパーソン（しゃがむ）
   { const skinC = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
     const person = (x, z, kind) => { const g = new THREE.Group(), sk = M(skinC[(Math.random() * 5) | 0]);
@@ -2122,7 +2146,7 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), sk); head.position.set(0, hy + 0.8 + (judge ? 0 : 0.08), judge ? 0 : -0.16); g.add(head);
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), judge ? M('#e8e2d0') : top); cap.position.copy(head.position).add(new V3(0, 0.02, 0)); g.add(cap);
       g.traverse(m => { if (m.isMesh) m.castShadow = true; });
-      g.position.set(x, 0, z); g.lookAt(x === 0 ? 0 : x * 0.2, 0, z === 0 ? 0 : z * 0.2); g.rotateY(Math.PI); scene.add(g); };
+      g.position.set(x, 0, z); g.lookAt(x === 0 ? 0 : x * 0.2, 0, z === 0 ? 0 : z * 0.2); g.rotateY(Math.PI); scene.add(g); STAFF.people.push({ g, kind, top, low, sk }); };
     const sxp = sideX - 0.55, bzp = -backZ - 0.9;
     for (const sz of [-1, 1]) {
       person(-sxp, sz * (HL - 0.5), 'judge'); person(-sxp, sz * SL, 'judge'); person(sxp, sz * (HL - 0.5), 'judge'); // 横の線審（右側は審判台があるのでネット寄りは置かない）
@@ -2154,6 +2178,7 @@ const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), M('#dff
 ballMesh.castShadow = true; scene.add(ballMesh);
 const ballBlob = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.3, depthWrite: false }));
 ballBlob.rotation.x = -Math.PI / 2; scene.add(ballBlob);
+try { if (THREE.GLTFLoader && window.PROPS_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.PROPS_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { PROPS = gl.scene; applyProps(); }); } catch (e) {}
 
 // 選手の3D人形
 const SKIN = '#e2b48c';
@@ -2463,6 +2488,7 @@ function updateRig(R){
   const heading = (T) => { const a2 = Math.cos(T + yaw), f2 = -Math.sin(T + yaw); return Math.atan2(-(fz * f2), rx * a2); }; // ローカル右軸の向き
   const twist = hand * (pose.tw || 0), twc = Math.cos(twist), tws = Math.sin(twist);
   if (!R.body && BODY_GLB) setBody(R);
+  if (!R.blendHair && PROPS) applyHair(R);
   if (R.body) { const fwd = T => { const h = heading(T); return new V3(-Math.sin(h), 0, -Math.cos(h)); };
     R.bj = { pelvis: W(0, 0, 0.66), belly: W(0, 0, 0.81), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
     R.bref = { f: fwd(twist * 0.6) }; R.bfw = { hips: fwd(twist * 0.3), spine: fwd(twist * 0.45), chest: fwd(twist * 0.85), neck: fwd(twist * 0.5), legs: fwd(0) }; }
