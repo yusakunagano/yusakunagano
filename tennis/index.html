@@ -2544,12 +2544,14 @@ function updateRig(R){
   let hint = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint)) > 0.9) hint = new V3(0, 1, 0);
   const xAx = new V3().crossVectors(yAx, hint).normalize(), zAx = new V3().crossVectors(xAx, yAx);
   R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
-  { // 手は柄に合わせて向け（手首を曲げる）、柄が指の輪の中心を通るようにラケットをずらす
-    const f0 = R.fists[0].userData.fd; let gy = f0.clone().addScaledVector(yAx, -f0.dot(yAx));
-    if (gy.lengthSq() < 1e-4) gy = new V3(0, 1, 0).addScaledVector(yAx, -yAx.y); gy.normalize(); const gz = new V3().crossVectors(yAx, gy);
+  { // 手は柄に合わせて向け（イースタングリップ：手のひらがラケット面と平行）、柄が指の輪の中心を通るようにする
+    const f0 = R.fists[0].userData.fd; let hint0 = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint0)) > 0.9) hint0 = new V3(0, 1, 0);
+    let gy = new V3().crossVectors(yAx, hint0).normalize(); if (gy.dot(f0) < 0) gy.negate(); // ラケットの横方向（面に沿う）を指の付け根の向きに
+    const gp = f0.clone().addScaledVector(yAx, -f0.dot(yAx)); if (gp.lengthSq() > 1e-4) gy.lerp(gp.normalize(), 0.25).normalize(); // 手首が無理に曲がらないよう少しだけ前腕へ寄せる
+    const gz = new V3().crossVectors(yAx, gy);
     R.fists[0].userData.basis = [yAx.clone(), gy, gz];
-    const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, -0.012), onLine = Hp.clone().addScaledVector(yAx, loopC.clone().sub(Hp).dot(yAx));
-    const sh = loopC.clone().sub(onLine); Cp.add(sh); Hp.copy(loopC).addScaledVector(yAx, -0.075); }
+    const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, -0.012);
+    Cp.copy(loopC).addScaledVector(yAx, 0.48); Hp.copy(loopC).addScaledVector(yAx, -0.04); } // 全長およそ68cm（グリップエンドは小指のすぐ下）
   R.racket.position.copy(Cp);
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
   for (const [i, fs] of R.fists.entries()) { // 手の向き：前腕の先に、柄を横切るように握る
@@ -2686,7 +2688,7 @@ const SERVE_READY = { h: [0.12, 0.42, 1.0], r: [0.05, 0.45, 0.32], l: [0.05, 0.4
 const SERVE_DOWN = { h: [0.3, 0.05, 0.78], r: [0.1, -0.15, -0.45], l: [-0.08, 0.3, 0.85], cr: 0.08, bend: 0.15 };
 const SERVE_TROPHY = { eu: 1, tw: 1.1, h: [0.42, -0.3, 1.5], r: [0.05, -0.2, 0.6], l: [-0.05, 0.25, 2.1], cr: 0.24, bend: -0.9 };
 const SERVE_DROP = { eu: 1, tw: 0.9, h: [0.22, -0.18, 1.5], r: [0.0, -0.25, -0.6], l: [-0.1, 0.3, 1.9], cr: 0.26, bend: -1.05 };
-const READY = { h: [0.12, 0.34, 0.9], r: [-0.55, 0.45, 0.55], l: [-0.137, 0.55, 1.157], tw: 0, cr: 0.12, bend: 0.15 }; // パワーポジション：腰を落とし、ラケットは体の前で立てて左手でスロートを支える
+const READY = { h: [0.12, 0.34, 0.9], r: [-0.55, 0.45, 0.55], l: [-0.02, 0.48, 1.08], tw: 0, cr: 0.12, bend: 0.15 }; // パワーポジション：腰を落とし、ラケットは体の前で立てて左手でスロートを支える
 const POSES = {
   // フォアハンド：ラケットを高く引く → 後ろで下に落とす（ループ）→ 前で打つ → 左肩の上に巻きつけて終わる
   fs: { back1: { tw: 1.29, h: [0.76, -0.11, 1.23], r: [0.04, 0.04, 0.86], l: [0.32, 0.79, 1.45], bend: 0.27, cr: 0.12, sl: 0.45, sr: -0.04, kl: 0.13, kr: 0, eu: 0.86 }, // 教えてもらったテイクバック
