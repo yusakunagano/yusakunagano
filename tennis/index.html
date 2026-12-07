@@ -2523,7 +2523,7 @@ function updateRig(R){
     { // 体の反対側へ手を伸ばすときは、胸の前を通す（腕が背中に回らないように）
       const C0 = W(0, 0, 1.0), fW = W(tws, twc, 1.0).sub(C0).normalize(), rW = W(twc, -tws, 1.0).sub(C0).normalize();
       const rel = H.clone().sub(C0), cross = Math.max(0, -rel.dot(rW) * Math.sign(sa)), minF = 0.2 + 0.35 * cross, f0 = rel.dot(fW);
-      if (f0 < minF) { H.addScaledVector(fW, (minF - f0) * 0.5); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), L1 + L2 - 0.002); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
+      if (i === 0 && f0 < minF) { H.addScaledVector(fW, (minF - f0) * 0.5); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), L1 + L2 - 0.002); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
     const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
     // 肘の向き：ふだんは外・後ろ・下。サーブ／スマッシュの右腕は肘を高く上げて曲げる（外・上）
     const eu = i === 0 ? (pose.eu || 0) : 0;
@@ -2748,7 +2748,7 @@ const POSES = {
         hit:   { tw: 0.35, h: [1.05, 0.35, 0.8], r: [0.55, 0.3, 0.1], l: [-0.55, -0.1, 1.2], bend: 0.03, cr: 0.17, sr: 0.6 },
         mid:   { tw: 0.3, h: [1.0, 0.4, 0.8], r: [0.5, 0.35, 0.1], l: [-0.55, -0.15, 1.2], bend: 0.03, cr: 0.17, sr: 0.6 },
         fol:   { tw: 0.2, h: [0.9, 0.45, 0.85], r: [0.4, 0.4, 0.15], l: [-0.5, -0.1, 1.15], bend: 0.02, cr: 0.01, sr: 0.55 } },
-  bvs: { back1: { tw: -0.7, h: [-0.9, 0.0, 1.0], r: [-0.3, 0.3, 0.3], l: [0.3, 0.1, 1.1], bend: 0.21, cr: 0.14, sr: 0.1, sl: 0.5 },
+  bvs: { back1: { tw: -0.7, h: [-0.9, 0.0, 1.0], r: [-0.3, 0.3, 0.3], l: [-0.47, -0.07, 1.05], bend: 0.21, cr: 0.14, sr: 0.1, sl: 0.5 },
         back2: { tw: -0.7, h: [-0.95, 0.0, 0.95], r: [-0.35, 0.3, 0.25], l: [0.35, 0.05, 1.1], bend: 0.02, cr: 0.01, sl: 0.55 },
         hit:   { tw: -0.45, h: [-1.05, 0.35, 0.8], r: [-0.55, 0.3, 0.1], l: [0.5, -0.15, 1.2], bend: 0.03, cr: 0.17, sl: 0.6 },
         mid:   { tw: -0.4, h: [-1.0, 0.4, 0.8], r: [-0.5, 0.35, 0.1], l: [0.5, -0.2, 1.2], bend: 0.03, cr: 0.17, sl: 0.6 },
