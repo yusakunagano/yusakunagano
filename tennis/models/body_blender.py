@@ -5,7 +5,7 @@ sc=bpy.context.scene
 def srgb(h): h=h.lstrip('#'); c=[int(h[i:i+2],16)/255 for i in (0,2,4)]; return tuple(((x+0.055)/1.055)**2.4 if x>0.04045 else x/12.92 for x in c)
 def mat(name,col,rough=0.6):
     m=bpy.data.materials.new(name); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*srgb(col),1); b.inputs['Roughness'].default_value=rough; return m
-mSkin=mat('Skin','#f0c8a6',0.6); mShirt=mat('Shirt','#d93b3b',0.7); mShorts=mat('Shorts','#1d2b5a',0.7)
+mSkin=mat('Skin','#f0c8a6',0.6); mShirt=mat('Shirt','#d93b3b',0.7); mShorts=mat('Shorts','#1d2b5a',0.7); mSocks=mat('Socks','#f4f4f4',0.9)
 # ゲームの座標(x右, y上, z後ろ) → Blender(x, -z, y)。人は -z（Blenderの+Y）を向く
 def B(x,y,z=0.0): return Vector((x,-z,y))
 J={ 'pelvis':(0,0.78), 'belly':(0,0.93), 'chest':(0,1.18), 'neck0':(0,1.34), 'neck1':(0,1.54), 'clav':(0,1.30) }
@@ -39,12 +39,12 @@ for i,nm in enumerate(names):
 me.skin_vertices[0].data[names.index('pelvis')].use_root=True
 sub=ob.modifiers.new('sub','SUBSURF'); sub.levels=2
 bpy.ops.object.modifier_apply(modifier='skin'); bpy.ops.object.modifier_apply(modifier='sub')
-for m in (mSkin,mShirt,mShorts): me.materials.append(m)
+for m in (mSkin,mShirt,mShorts,mSocks): me.materials.append(m)
 # 服の境目で面を切ってから色を分ける（ギザギザ防止）
 bm=bmesh.new(); bm.from_mesh(me)
 def cut(co,no):
     g=bm.verts[:]+bm.edges[:]+bm.faces[:]; bmesh.ops.bisect_plane(bm,geom=g,plane_co=co,plane_no=no)
-cut(Vector((0,0,0.86)),Vector((0,0,1))); cut(Vector((0,0,0.62)),Vector((0,0,1))); cut(Vector((0,0,1.37)),Vector((0,0,1)))
+cut(Vector((0,0,0.86)),Vector((0,0,1))); cut(Vector((0,0,0.62)),Vector((0,0,1))); cut(Vector((0,0,1.37)),Vector((0,0,1))); cut(Vector((0,0,0.27)),Vector((0,0,1)))
 SL={}
 for n,s in (('R',1),('L',-1)):
     a=B(*J['sho'+n]); b=B(*J['elb'+n]); d=(b-a).normalized(); p=a+(b-a)*0.42; SL[n]=(p,d); cut(p,d)
@@ -57,6 +57,7 @@ for p in me.polygons:
         pp,d=SL['R' if c.x>0 else 'L']; idx=1 if (c-pp).dot(d)<0 else 0
     elif x<=0.2 and 0.86<y<=1.37: idx=1
     elif x<=0.24 and 0.62<y<=0.86: idx=2
+    elif y<=0.27: idx=3   # 靴下
     p.material_index=idx; p.use_smooth=True
 # 骨（親子なし。ゲーム側で1本ずつ位置と向きを決める）
 arm=bpy.data.armatures.new('Rig'); ao=bpy.data.objects.new('Rig',arm); sc.collection.objects.link(ao)

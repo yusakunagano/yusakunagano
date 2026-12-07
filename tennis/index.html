@@ -2220,7 +2220,7 @@ function setBody(R){
   if (R.body || !BODY_GLB || !R.g) return;
   const p = R.p, ch = p.char || {}, sc = THREE.SkeletonUtils.clone(BODY_GLB); let sm = null;
   sc.traverse(o => { if (o.isSkinnedMesh) sm = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false;
-    const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c); } return mt; };
+    const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a', Socks: '#f4f4f4' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c); } return mt; };
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); } });
   if (!sm) return;
   R.g.add(sc); sc.updateMatrixWorld(true); const root = new THREE.Group(); R.g.add(root);
