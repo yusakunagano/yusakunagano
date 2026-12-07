@@ -59,6 +59,27 @@ for p in me.polygons:
     elif x<=0.24 and 0.62<y<=0.86: idx=2
     elif y<=0.27: idx=3   # 靴下
     p.material_index=idx; p.use_smooth=True
+# ゆったりした短パン（太ももから離れた筒。すそが少し広がる）
+sb=bmesh.new()
+def tube(c0,c1,r0,r1,ex=1.0,seg=20,zs=1.0):
+    a=Vector(c0); b=Vector(c1); ring0=[];ring1=[]
+    for i in range(seg):
+        t=i/seg*2*math.pi; dx,dz=math.cos(t),math.sin(t)
+        ring0.append(sb.verts.new(B(a.x+dx*r0*ex,a.y,dz*r0*zs))); ring1.append(sb.verts.new(B(b.x+dx*r1*ex,b.y,dz*r1*zs)))
+    for i in range(seg):
+        j=(i+1)%seg; sb.faces.new((ring0[i],ring0[j],ring1[j],ring1[i]))
+for s_ in (1,-1):
+    tube((s_*0.085,0.79),(s_*0.112,0.575),0.098,0.122)
+tube((0,0.875),(0,0.75),0.158,0.19,1.0,28,0.7)
+# 股の部分をつなぐ板
+for s_ in (1,-1): pass
+sme=bpy.data.meshes.new('Shorts2'); sb.to_mesh(sme); so=bpy.data.objects.new('Shorts2',sme); sc.collection.objects.link(so)
+sme.materials.append(mShorts)
+bpy.ops.object.select_all(action='DESELECT'); so.select_set(True); bpy.context.view_layer.objects.active=so
+m1=so.modifiers.new('so','SOLIDIFY'); m1.thickness=0.012; m2=so.modifiers.new('sb','SUBSURF'); m2.levels=1
+bpy.ops.object.modifier_apply(modifier='so'); bpy.ops.object.modifier_apply(modifier='sb')
+for p in sme.polygons: p.use_smooth=True
+ob.select_set(True); bpy.context.view_layer.objects.active=ob; bpy.ops.object.join(); me=ob.data
 # 骨（親子なし。ゲーム側で1本ずつ位置と向きを決める）
 arm=bpy.data.armatures.new('Rig'); ao=bpy.data.objects.new('Rig',arm); sc.collection.objects.link(ao)
 bpy.context.view_layer.objects.active=ao; ao.select_set(True); bpy.ops.object.mode_set(mode='EDIT')
