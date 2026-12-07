@@ -9,6 +9,8 @@
 <script src="lib/GLTFLoader.js"></script>
 <script src="models/racket.js"></script>
 <script src="models/shoe.js"></script>
+<script src="lib/SkeletonUtils.js"></script>
+<script src="models/body.js"></script>
 <style>
   html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
   #wrap{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
@@ -2166,7 +2168,34 @@ function setLimb(m, a, b){
 function ball3(r, mat){ const m = new THREE.Mesh(geoSph, mat); m.scale.setScalar(r); m.castShadow = true; return m; }
 const rigs = [];
 // Blenderで作ったラケット（読み込めたら、円や棒で作ったラケットと差し替える。読めなければ今までのまま）
-let RACKET_GLB = null, SHOE_GLB = null;
+let RACKET_GLB = null, SHOE_GLB = null, BODY_GLB = null;
+// ---- Blenderで作った骨入りの体：今までの関節の位置に、骨を1本ずつ合わせて動かす ----
+const BODY_REST = (() => { const J = { pelvis: [0, 0.78], belly: [0, 0.93], chest: [0, 1.18], neck0: [0, 1.34], neck1: [0, 1.47], clav: [0, 1.30] };
+  for (const [s, n] of [[1, 'R'], [-1, 'L']]) Object.assign(J, { ['sho' + n]: [0.24 * s, 1.29], ['elb' + n]: [0.363 * s, 0.952], ['wri' + n]: [0.483 * s, 0.623], ['hip' + n]: [0.1 * s, 0.78], ['kne' + n]: [0.11 * s, 0.42], ['ank' + n]: [0.12 * s, 0.08] });
+  const B = { hips: ['pelvis', 'belly', 'f'], spine: ['belly', 'chest', 'f'], chest: ['chest', 'neck0', 'f'], neck: ['neck0', 'neck1', 'f'] };
+  for (const n of 'RL') Object.assign(B, { ['clav' + n]: ['clav', 'sho' + n, 'f'], ['uarm' + n]: ['sho' + n, 'elb' + n, 'p' + n], ['farm' + n]: ['elb' + n, 'wri' + n, 'p' + n], ['thigh' + n]: ['hip' + n, 'kne' + n, 'f'], ['shin' + n]: ['kne' + n, 'ank' + n, 'f'] });
+  const v = k => new V3(J[k][0], J[k][1], 0), ref = { f: new V3(0, 0, -1), pR: new V3(0.95, 0, 0.3).normalize(), pL: new V3(-0.95, 0, 0.3).normalize() };
+  return { B, v, ref }; })();
+const _m0 = new THREE.Matrix4(), _m1 = new THREE.Matrix4(), _q = new THREE.Quaternion();
+function frameM(m, d, f){ const y = d.clone().normalize(), z = f.clone().addScaledVector(y, -f.dot(y)); if (z.lengthSq() < 1e-8) z.set(0, 0, 1); z.normalize(); const x = new V3().crossVectors(y, z); return m.makeBasis(x, y, z); }
+function setBody(R){
+  if (R.body || !BODY_GLB || !R.g) return;
+  const p = R.p, ch = p.char || {}, sc = THREE.SkeletonUtils.clone(BODY_GLB); let sm = null;
+  sc.traverse(o => { if (o.isSkinnedMesh) sm = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false;
+    const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c); } return mt; };
+    o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); } });
+  if (!sm) return;
+  R.g.add(sc); sc.updateMatrixWorld(true); const root = new THREE.Group(); R.g.add(root);
+  const bones = {}; for (const b of sm.skeleton.bones) { root.attach(b); bones[b.name] = { b, q0: b.quaternion.clone(), s0: b.scale.clone() }; }
+  for (const [n, [a, c, rk]] of Object.entries(BODY_REST.B)) if (bones[n]) { const d0 = BODY_REST.v(c).sub(BODY_REST.v(a)); bones[n].inv0 = frameM(new THREE.Matrix4(), d0, BODY_REST.ref[rk]).invert(); }
+  R.body = { sc, sm, bones };
+  const hide = [R.torso, R.belly, R.chest, R.neck, ...R.ua, ...R.fa, ...R.sleeves, ...R.shoulders, ...R.traps, ...R.elbows, ...R.th, ...R.sh, ...R.knees, ...R.hands];
+  if (ch.sex !== 'f') hide.push(R.hips); for (const m of hide) if (m) m.visible = false; }
+function driveBody(R, J, ref, hsc){
+  for (const [n, [a, c, rk]] of Object.entries(BODY_REST.B)) { const B = R.body.bones[n]; if (!B || !J[a] || !J[c]) continue;
+    frameM(_m1, new V3().subVectors(J[c], J[a]), ref[rk]).multiply(B.inv0); _q.setFromRotationMatrix(_m1);
+    B.b.quaternion.copy(_q).multiply(B.q0); B.b.position.copy(J[a]); B.b.scale.copy(B.s0).multiplyScalar(hsc); } }
+try { if (THREE.GLTFLoader && THREE.SkeletonUtils && window.BODY_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.BODY_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { BODY_GLB = gl.scene; for (const R of rigs) if (R.p && R.g) setBody(R); }); } catch (e) {}
 function setShoeModel(sg, p){ // Blenderで作った靴に差し替える（ラインの色はチームで変える）
   while (sg.children.length) sg.remove(sg.children[0]);
   const m = SHOE_GLB.clone(true); // つま先は +z（今までの靴と同じ向き）
@@ -2296,6 +2325,7 @@ function buildRig(p){
   if (kW < 1) for (const c of g.children) { if (c === racket) continue; if (c.userData.r) c.userData.r *= kW; else c.scale.multiplyScalar(kW); }
   if (RACKET_GLB) setRacketModel(racket, p);
   if (SHOE_GLB) for (const sh of shoes) setShoeModel(sh, p);
+  g.userData.shortsC = p.team === 0 ? '#1d2b5a' : '#f4f4f4';
   return { kW, p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
 }
 
@@ -2411,6 +2441,10 @@ function updateRig(R){
     v.x += rx * fallDir * (h * Math.sin(k * 1.3) + 1.05 * getUp); v.y = h * Math.cos(k * 1.3) + 0.08 * k; return v; };
   const heading = (T) => { const a2 = Math.cos(T + yaw), f2 = -Math.sin(T + yaw); return Math.atan2(-(fz * f2), rx * a2); }; // ローカル右軸の向き
   const twist = hand * (pose.tw || 0), twc = Math.cos(twist), tws = Math.sin(twist);
+  if (!R.body && BODY_GLB) setBody(R);
+  if (R.body) { const fwd = T => { const h = heading(T); return new V3(-Math.sin(h), 0, -Math.cos(h)); };
+    R.bj = { pelvis: W(0, 0, 0.66), belly: W(0, 0, 0.81), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.35), clav: W(0, 0, 1.18) };
+    R.bref = { f: fwd(twist * 0.6) }; R.bfw = { hips: fwd(twist * 0.3), spine: fwd(twist * 0.45), chest: fwd(twist * 0.85), neck: fwd(twist * 0.5), legs: fwd(0) }; }
   // 胴体・腰・頭
   const tilt = Math.atan(0.55 * (pose.bend || 0)); // ＋で前かがみ、−で背中を反らす
   R.belly.position.copy(W(0, 0, 0.81)); R.belly.rotation.set(-tilt * 0.35, heading(twist * 0.45), 0, 'YXZ');
@@ -2446,6 +2480,7 @@ function updateRig(R){
     pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0); pole.normalize();
     const E = S0.clone().addScaledVector(dir, a).addScaledVector(pole, hh);
     R.shoulders[i].position.copy(S0); R.shoulders[i].scale.set(0.062 * R.kW, 0.05 * R.kW, 0.058 * R.kW); setLimb(R.traps[i], W(sa * 0.25 * twc, -sa * 0.25 * tws, 1.27), W(sa * 0.85 * twc, -sa * 0.85 * tws, 1.185)); R.elbows[i].position.copy(E); R.hands[i].position.copy(H);
+    if (R.body) { const n = sa > 0 ? 'R' : 'L'; R.bj['sho' + n] = S0; R.bj['elb' + n] = E; R.bj['wri' + n] = H; R.bref['p' + n] = pole.clone(); }
     setLimb(R.ua[i], S0, E); setLimb(R.fa[i], E, H); setLimb(R.sleeves[i], S0, S0.clone().lerp(E, 0.45));
     // 拳：手首の先に、前腕の向きにそろえた握りこぶし
     const fd = new V3().subVectors(H, E).normalize();
@@ -2489,12 +2524,19 @@ function updateRig(R){
     const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.42 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 2.4 : 0.45) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
     if (airStraight) knee.copy(hip).lerp(foot, 0.5); // 空中ではひざを伸ばす
     else if (landK) { knee.z += fz * landK * 0.9; knee.y -= landK * 0.2; } // 着地でひざを前に出して曲げる
+    if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = foot.clone().add(new V3(0, 0.03 * hsc, 0)); }
     setLimb(R.th[i], hip, knee); setLimb(R.sh[i], knee, foot);
     R.knees[i].position.copy(knee);
     R.shoes[i].position.copy(foot).add(new V3(0, -0.01, 0)); R.shoes[i].position.addScaledVector(new V3(0, 0, fz), 0.04);
     R.shoes[i].rotation.set(0, heading(0) + Math.PI, 0); // つま先を前に
   });
+  if (R.body) { const rf = R.bref, fw = R.bfw, refs = { f: rf.f, pR: rf.pR || rf.f, pL: rf.pL || rf.f };
+    // 胴・首・脚はそれぞれのひねりの向きを使う
+    const J = R.bj; driveBody(R, J, refs, hsc);
+    for (const [n, f] of [['hips', fw.hips], ['spine', fw.spine], ['chest', fw.chest], ['neck', fw.neck], ['thighR', fw.legs], ['thighL', fw.legs], ['shinR', fw.legs], ['shinL', fw.legs], ['clavR', fw.chest], ['clavL', fw.chest]]) driveBody1(R, n, J, f, hsc); }
 }
+function driveBody1(R, n, J, f, hsc){ const [a, c] = BODY_REST.B[n], B = R.body.bones[n]; if (!B || !J[a] || !J[c]) return;
+  frameM(_m1, new V3().subVectors(J[c], J[a]), f).multiply(B.inv0); _q.setFromRotationMatrix(_m1); B.b.quaternion.copy(_q).multiply(B.q0); }
 
 // ラベル（HTML）
 const labelLayer = document.createElement('div');
@@ -2934,7 +2976,7 @@ function loop(now){
   else if (replay && replay.wait <= 0) replayFrame(dt);
   else if (!window.__freeze) { for (let i = 0; i < steps; i++) update(dt / steps); rpRecord(dt); if (replay) { replay.wait -= dt; timer = Math.max(timer, 0.5); } }
   hostSendState(now);
-  window.__rp = () => { state = 'dead'; timer = 5; rpStart(); }; window.__pt = t => { state = 'rally'; pointTo(t, 'テスト'); }; window.__dbg = { players, human, ball, setState: v => { state = v; }, end: w => matchOver(w) }; window.__setT = (a, b, c, d) => { state = a; timer = b; tossing = c; tossT = d; };
+  window.__rp = () => { state = 'dead'; timer = 5; rpStart(); }; window.__pt = t => { state = 'rally'; pointTo(t, 'テスト'); }; window.__dbg = { rigs, players, human, ball, setState: v => { state = v; }, end: w => matchOver(w) }; window.__setT = (a, b, c, d) => { state = a; timer = b; tossing = c; tossT = d; };
   render3d();
   requestAnimationFrame(loop);
 }
