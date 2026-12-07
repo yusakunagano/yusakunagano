@@ -8,13 +8,13 @@ def mat(name,col,rough=0.6):
 mSkin=mat('Skin','#f0c8a6',0.6); mShirt=mat('Shirt','#d93b3b',0.7); mShorts=mat('Shorts','#1d2b5a',0.7)
 # ゲームの座標(x右, y上, z後ろ) → Blender(x, -z, y)。人は -z（Blenderの+Y）を向く
 def B(x,y,z=0.0): return Vector((x,-z,y))
-J={ 'pelvis':(0,0.78), 'belly':(0,0.93), 'chest':(0,1.18), 'neck0':(0,1.34), 'neck1':(0,1.47), 'clav':(0,1.30) }
+J={ 'pelvis':(0,0.78), 'belly':(0,0.93), 'chest':(0,1.18), 'neck0':(0,1.34), 'neck1':(0,1.54), 'clav':(0,1.30) }
 for s,n in ((1,'R'),(-1,'L')):
     J['sho'+n]=(0.24*s,1.29); J['elb'+n]=(0.363*s,0.952); J['wri'+n]=(0.483*s,0.623)
     J['hip'+n]=(0.1*s,0.78); J['kne'+n]=(0.11*s,0.42); J['ank'+n]=(0.12*s,0.08)
 # 骨格の線から肉付け（スキンモディファイア）
 bm=bmesh.new(); V={}
-rad={'pelvis':(0.15,0.105),'belly':(0.14,0.095),'chest':(0.165,0.105),'neck0':(0.055,0.055),'neck1':(0.05,0.05),'clav':(0.12,0.09),
+rad={'pelvis':(0.15,0.105),'belly':(0.14,0.095),'chest':(0.165,0.105),'neck0':(0.066,0.062),'neck1':(0.056,0.054),'clav':(0.12,0.09),
      'sho':(0.058,0.058),'elb':(0.042,0.042),'wri':(0.03,0.026),'hip':(0.085,0.085),'kne':(0.056,0.056),'ank':(0.038,0.038)}
 mid={}
 def v(name,p): V[name]=bm.verts.new(B(*p)); return V[name]

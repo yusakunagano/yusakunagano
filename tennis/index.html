@@ -2171,7 +2171,7 @@ const rigs = [];
 // Blenderで作ったラケット（読み込めたら、円や棒で作ったラケットと差し替える。読めなければ今までのまま）
 let RACKET_GLB = null, SHOE_GLB = null, BODY_GLB = null;
 // ---- Blenderで作った骨入りの体：今までの関節の位置に、骨を1本ずつ合わせて動かす ----
-const BODY_REST = (() => { const J = { pelvis: [0, 0.78], belly: [0, 0.93], chest: [0, 1.18], neck0: [0, 1.34], neck1: [0, 1.47], clav: [0, 1.30] };
+const BODY_REST = (() => { const J = { pelvis: [0, 0.78], belly: [0, 0.93], chest: [0, 1.18], neck0: [0, 1.34], neck1: [0, 1.54], clav: [0, 1.30] };
   for (const [s, n] of [[1, 'R'], [-1, 'L']]) Object.assign(J, { ['sho' + n]: [0.24 * s, 1.29], ['elb' + n]: [0.363 * s, 0.952], ['wri' + n]: [0.483 * s, 0.623], ['hip' + n]: [0.1 * s, 0.78], ['kne' + n]: [0.11 * s, 0.42], ['ank' + n]: [0.12 * s, 0.08] });
   const B = { hips: ['pelvis', 'belly', 'f'], spine: ['belly', 'chest', 'f'], chest: ['chest', 'neck0', 'f'], neck: ['neck0', 'neck1', 'f'] };
   for (const n of 'RL') Object.assign(B, { ['clav' + n]: ['clav', 'sho' + n, 'f'], ['uarm' + n]: ['sho' + n, 'elb' + n, 'p' + n], ['farm' + n]: ['elb' + n, 'wri' + n, 'p' + n], ['thigh' + n]: ['hip' + n, 'kne' + n, 'f'], ['shin' + n]: ['kne' + n, 'ank' + n, 'f'] });
@@ -2447,7 +2447,7 @@ function updateRig(R){
   const twist = hand * (pose.tw || 0), twc = Math.cos(twist), tws = Math.sin(twist);
   if (!R.body && BODY_GLB) setBody(R);
   if (R.body) { const fwd = T => { const h = heading(T); return new V3(-Math.sin(h), 0, -Math.cos(h)); };
-    R.bj = { pelvis: W(0, 0, 0.66), belly: W(0, 0, 0.81), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.35), clav: W(0, 0, 1.18) };
+    R.bj = { pelvis: W(0, 0, 0.66), belly: W(0, 0, 0.81), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
     R.bref = { f: fwd(twist * 0.6) }; R.bfw = { hips: fwd(twist * 0.3), spine: fwd(twist * 0.45), chest: fwd(twist * 0.85), neck: fwd(twist * 0.5), legs: fwd(0) }; }
   // 胴体・腰・頭
   const tilt = Math.atan(0.55 * (pose.bend || 0)); // ＋で前かがみ、−で背中を反らす
@@ -2456,16 +2456,16 @@ function updateRig(R){
   R.chest.position.copy(W(0, 0, 1.21)); R.chest.rotation.set(-tilt, heading(twist * 0.85), 0, 'YXZ');
   R.hips.position.copy(W(0, 0, 0.7)); R.hips.rotation.set(0, heading(twist * 0.3), 0);
   setLimb(R.neck, W(0, 0, 1.22), W(0, 0, 1.36));
-  R.head.position.copy(W(0, 0.0, 1.46)); R.head.rotation.set(0, heading(twist * 0.5), 0);
-  R.hair.position.copy(W(0, -0.015, 1.485)); R.hair.rotation.set(0, heading(twist * 0.5), 0); R.hair.scale.y = 1.1 * R.kW;
+  R.head.position.copy(W(0, 0.0, 1.43)); R.head.rotation.set(0, heading(twist * 0.5), 0);
+  R.hair.position.copy(W(0, -0.015, 1.455)); R.hair.rotation.set(0, heading(twist * 0.5), 0); R.hair.scale.y = 1.1 * R.kW;
   R.hair.rotateX(-0.35 * (1)); // 後頭部側を厚く
-  if (R.hairB) { R.hairB.position.copy(W(0, 0, 1.465)); R.hairB.rotation.set(0, heading(twist * 0.5), 0); }
+  if (R.hairB) { R.hairB.position.copy(W(0, 0, 1.435)); R.hairB.rotation.set(0, heading(twist * 0.5), 0); }
   if (R.hairX) {
-    if (p.char.hair === 'long') setLimbMesh(R.hairX, W(0, -0.09, 1.47), W(0, -0.13, 1.2));
-    else if (p.char.hair === 'bun') R.hairX.position.copy(W(0, -0.07, 1.6));
-    else { R.hairX.position.copy(W(0, -0.01, 1.45)); R.hairX.rotation.set(0, heading(twist * 0.5), 0); }
+    if (p.char.hair === 'long') setLimbMesh(R.hairX, W(0, -0.09, 1.44), W(0, -0.13, 1.17));
+    else if (p.char.hair === 'bun') R.hairX.position.copy(W(0, -0.07, 1.57));
+    else { R.hairX.position.copy(W(0, -0.01, 1.42)); R.hairX.rotation.set(0, heading(twist * 0.5), 0); }
   }
-  if (R.band) { R.band.position.copy(W(0, 0, 1.5)); R.band.rotation.set(Math.PI / 2, 0, heading(twist * 0.5)); }
+  if (R.band) { R.band.position.copy(W(0, 0, 1.47)); R.band.rotation.set(Math.PI / 2, 0, heading(twist * 0.5)); }
   // 腕
   const lh = pose.l === 'grip' ? [pose.h[0] - 0.02, pose.h[1] - 0.04, pose.h[2] - 0.1] : pose.l;
   // 肩→肘→手首を2本の骨として解く（IK）。肘は外側・下・後ろ寄りに自然に曲がる
