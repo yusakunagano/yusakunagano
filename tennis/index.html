@@ -2418,7 +2418,7 @@ function computePose(p){
     // ボールつきの構え：大きく前かがみ。右手は頭の横で肘を上げ、ラケットは背中側へ垂らす。左手は体の前の低い所でつく
     // ボールつき：腰から深く前にかがみ、右手のラケットは体の前で下に垂らし、左手で足の前にボールをつく（間をあけるときは少し体を起こす）
     const pz = dribblePause(timer);
-    pose = { h: [0.22, 0.32, 0.98], r: [0.02, 0.12, -0.65], l: [-0.05, 0.55, 0.32 + 0.22 * q], tw: 0.1, cr: 0.16, bend: pz ? 0.6 : 0.95 - 0.1 * q };
+    pose = { h: [0.32, -0.12, 1.4], r: [-0.05, -0.5, -0.6], l: [-0.05, 0.5, 0.42 + 0.25 * q], tw: 0.6, cr: 0.1, bend: pz ? 0.6 : 0.9 - 0.08 * q }; // 参考写真：右手は頭の横に上げてラケットを背中側へ垂らし、前かがみで左手でつく
   } else if (state === 'serve' && p === servingPlayer() && tossing) {
     // トス：両腕をいっしょに下ろす → 左手を上へ伸ばしひざを深く曲げ背中を反らす（トロフィー）→ ラケットを背中に落とす
     // 高いトスの間、トロフィーポーズでしっかり止まってから、打つ直前にラケットを背中に落とす
@@ -2490,7 +2490,7 @@ function updateRig(R){
   if (!R.body && BODY_GLB) setBody(R);
   if (!R.blendHair && PROPS) applyHair(R);
   if (R.body) { const fwd = T => { const h = heading(T); return new V3(-Math.sin(h), 0, -Math.cos(h)); };
-    R.bj = { pelvis: W(0, 0, 0.71), belly: W(0, 0, 0.845), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
+    R.bj = { pelvis: W(0, 0, 0.75), belly: W(0, 0, 0.87), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
     R.bref = { f: fwd(twist * 0.6) }; R.bfw = { hips: fwd(twist * 0.3), spine: fwd(twist * 0.45), chest: fwd(twist * 0.85), neck: fwd(twist * 0.5), legs: fwd(0) }; }
   // 胴体・腰・頭
   const tilt = Math.atan(0.55 * (pose.bend || 0)); // ＋で前かがみ、−で背中を反らす
@@ -2545,6 +2545,10 @@ function updateRig(R){
   const Np = off(0.42), Cp = off(0.75);
 
   const yAx = new V3().subVectors(Cp, Np).normalize();
+  { // 手首をグラグラさせない：柄と前腕の角度は60〜165度の範囲に収める（握手の形の手首）
+    const f0 = R.fists[0].userData.fd; if (f0) { const c = f0.dot(yAx), cmax = Math.cos(60 * Math.PI / 180), cmin = Math.cos(165 * Math.PI / 180);
+      if (c > cmax || c < cmin) { const nc = Math.min(cmax, Math.max(cmin, c)); let pp = yAx.clone().addScaledVector(f0, -c); if (pp.lengthSq() < 1e-6) pp = new V3(0, 1, 0).addScaledVector(f0, -f0.y); pp.normalize();
+        yAx.copy(f0).multiplyScalar(nc).addScaledVector(pp, Math.sqrt(1 - nc * nc)).normalize(); } } }
   let hint = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint)) > 0.9) hint = new V3(0, 1, 0);
   const xAx = new V3().crossVectors(yAx, hint).normalize(), zAx = new V3().crossVectors(xAx, yAx);
   R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
@@ -2572,16 +2576,16 @@ function updateRig(R){
   // 脚
   const sprintK = cp.sprint || 0, stride = cp.sideStep ? 0 : Math.sin(ph) * 0.28 * mv * (1 + 0.45 * sprintK + 0.35 * (cp.hustle || 0)), lift = 0.1 * mv * (1 + 0.8 * sprintK + 0.6 * (cp.hustle || 0));
   [[-0.1, 1], [0.1, -1]].forEach(([la, k], i) => {
-    const hip = W(la, 0, 0.71);
+    const hip = W(la, 0, 0.75);
     const tap = Math.max(0, Math.sin(fw * 0.5 + i * Math.PI)) * 0.045 * idle;
     const ff = stride * k + (i === 0 ? (pose.sl || 0) : (pose.sr || 0)), fu = Math.max(0, Math.sin(ph) * k) * lift + tap + (i === 1 ? (pose.kr || 0) : (pose.kl || 0));
     const ssw = cp.sideStep ? 1.4 + 0.9 * Math.sin(ph) : 0; // サイドステップ：足を開いて閉じる
-    const wide = 1.15 + (wideOK ? 3.2 : 1.1) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
+    const wide = 1.15 + (wideOK ? 3.2 : 2.2) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
     const lstep = lean && Math.sign(la) === Math.sign(lean) ? Math.abs(lean) * 0.45 : 0; // 傾けた側の足を大きく踏み出す
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
     const stance = state === 'serve' && p === servingPlayer() ? (i === 0 ? [0.1, 0.15] : [-0.1, -0.35]) : null;
     const foot = stance ? W(stance[0], stance[1], 0.05 + fu, true) : W(la * wide + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
-    const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.445 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 2.4 : 0.45) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
+    const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.47 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 2.4 : 0.45) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
     if (airStraight) knee.copy(hip).lerp(foot, 0.5); // 空中ではひざを伸ばす
     else if (landK) { knee.z += fz * landK * 0.9; knee.y -= landK * 0.2; } // 着地でひざを前に出して曲げる
     if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = foot.clone().add(new V3(0, 0.03 * hsc, 0)); }
@@ -2692,7 +2696,7 @@ const SERVE_READY = { h: [0.06, 0.33, 0.95], r: [-0.35, 0.55, -0.12], l: [-0.07,
 const SERVE_DOWN = { h: [0.36, -0.12, 0.82], r: [0.12, -0.45, -0.45], l: [-0.04, 0.38, 1.35], cr: 0.1, bend: 0.1 }; // 両腕を一緒に：ラケットは下から後ろへ、左手はトスに向けて上がる
 const SERVE_TROPHY = { eu: 1, tw: 1.15, h: [0.45, -0.32, 1.55], r: [0.05, -0.15, 0.65], l: [-0.08, 0.2, 2.2], cr: 0.3, bend: -0.95 }; // トロフィー：ひざを深く曲げ、背中を反らし、左手はまっすぐ上
 const SERVE_DROP = { eu: 1, tw: 0.9, h: [0.2, -0.15, 1.58], r: [0.0, -0.25, -0.65], l: [-0.12, 0.3, 1.75], cr: 0.3, bend: -1.05 }; // ラケットダウン：ひじを高く、ラケットは背中側へ落ちる
-const READY = { h: [0.12, 0.34, 0.9], r: [-0.55, 0.45, 0.55], l: [-0.02, 0.48, 1.08], tw: 0, cr: 0.12, bend: 0.15 }; // パワーポジション：腰を落とし、ラケットは体の前で立てて左手でスロートを支える
+const READY = { h: [0.22, 0.4, 0.85], r: [-0.8, 0.3, 0.5], l: [0.02, 0.48, 0.97], tw: 0, cr: 0.12, bend: 0.28 }; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
 const POSES = {
   // フォアハンド：ラケットを高く引く → 後ろで下に落とす（ループ）→ 前で打つ → 左肩の上に巻きつけて終わる
   fs: { back1: { tw: 1.29, h: [0.76, -0.11, 1.23], r: [0.04, 0.04, 0.86], l: [0.32, 0.79, 1.45], bend: 0.27, cr: 0.12, sl: 0.45, sr: -0.04, kl: 0.13, kr: 0, eu: 0.86 }, // 教えてもらったテイクバック
