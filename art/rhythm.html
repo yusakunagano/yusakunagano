@@ -67,13 +67,15 @@ function analyse(now){
 }
 
 /* ---------- motifs ---------- */
-const kinds=['ring','star','tri','square','flower','wave','dots','heart','eye','bolt','spiral','cross'];
-const pals=[[330,50,190],[280,170,20],[0,210,60],[300,120,45],[200,330,90]];let palI=0;
+const kinds=['ring','star','tri','square','flower','wave','dots','heart','eye','bolt','spiral','cross','fish','fish','fish','bird','bird','bird','petal','petal','petal','petal'];
+const pals=[[330,50,190,270,120],[280,170,20,90,220],[0,210,60,300,140],[300,120,45,190,350],[200,330,90,30,260]];let palI=0;
+const swim=new Set(['fish','bird']);
 let items=[],bursts=[],trail=[];
-function pick(){const p=pals[palI];return(p[Math.random()*3|0]+rnd(-15,15)+360)%360}
+function pick(){const p=pals[palI];return(p[Math.random()*p.length|0]+rnd(-15,15)+360)%360}
 function spawnAt(px,py,n,pow){for(let i=0;i<n;i++){const a=rnd(0,6.283),sp=rnd(2,9)*pow;
  items.push({k:kinds[Math.random()*kinds.length|0],x:px,y:py,r:rnd(14,60)*(.5+pow*.5),h:pick(),rot:rnd(0,6.28),vr:rnd(-.12,.12),
- vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:rnd(.006,.016),fill:Math.random()<.6})}if(items.length>260)items.splice(0,items.length-260)}
+ vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:rnd(.006,.016),fill:Math.random()<.6,ph:rnd(0,6.28)});
+ const ob=items[items.length-1];if(swim.has(ob.k)){ob.decay*=.5;ob.fill=true}if(ob.k==='petal'){ob.decay*=.6;ob.fill=true}}if(items.length>260)items.splice(0,items.length-260)}
 function beat(p){beatN++;hue=(hue+47)%360;flash=Math.min(1,.35*p);shake=14*p;zoom=1+.06*p;
  if(beatN%8===0){palI=(palI+1)%pals.length;glitch=1}
  if(beatN%16===0)glitch=1;
@@ -103,7 +105,13 @@ function shape(g,ob,s){const r=ob.r*s;g.beginPath();
  case'eye':g.moveTo(-r,0);g.quadraticCurveTo(0,-r*.9,r,0);g.quadraticCurveTo(0,r*.9,-r,0);g.moveTo(r*.3,0);g.arc(0,0,r*.3,0,7);break;
  case'bolt':g.moveTo(-r*.2,-r);g.lineTo(r*.4,-r*.1);g.lineTo(0,-r*.05);g.lineTo(r*.2,r);g.lineTo(-r*.4,r*.1);g.lineTo(0,r*.05);g.closePath();break;
  case'spiral':for(let i=0;i<60;i++){const a=i*.3,rr=r*i/60;g.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}break;
- case'cross':g.rect(-r,-r*.22,r*2,r*.44);g.rect(-r*.22,-r,r*.44,r*2);break;}
+ case'cross':g.rect(-r,-r*.22,r*2,r*.44);g.rect(-r*.22,-r,r*.44,r*2);break;
+ case'fish':{const tw=Math.sin(t*14+ob.ph)*r*.25;g.moveTo(r,0);g.quadraticCurveTo(r*.2,-r*.55,-r*.5,0);g.quadraticCurveTo(r*.2,r*.55,r,0);
+  g.moveTo(-r*.45,0);g.lineTo(-r,-r*.45+tw);g.lineTo(-r*.85,tw*.5);g.lineTo(-r,r*.45+tw);g.closePath();break}
+ case'bird':{const f=Math.sin(t*12+ob.ph)*r*.7;g.moveTo(r*.5,0);g.quadraticCurveTo(0,-r*.15,-r*.5,0);g.quadraticCurveTo(0,r*.15,r*.5,0);
+  g.moveTo(r*.15,0);g.quadraticCurveTo(-r*.2,-f*.6-r*.2,-r*.45,-f);g.quadraticCurveTo(-r*.1,-f*.3,r*.15,0);
+  g.moveTo(r*.15,0);g.quadraticCurveTo(-r*.2,f*.6+r*.2,-r*.45,f);g.quadraticCurveTo(-r*.1,f*.3,r*.15,0);break}
+ case'petal':g.moveTo(0,-r);g.bezierCurveTo(r*.7,-r*.5,r*.5,r*.6,0,r*.8);g.bezierCurveTo(-r*.5,r*.6,-r*.7,-r*.5,0,-r);g.moveTo(0,-r*.7);g.lineTo(-r*.08,-r*.95);break;}
 }
 const lineK=new Set(['ring','wave','spiral','eye']);
 
@@ -126,16 +134,26 @@ function drawScene(now){
  trail=trail.filter(p=>p.a>.04).slice(-160);
  for(const ob of items){
   if(ptr.down){const dx=ptr.x-ob.x,dy=ptr.y-ob.y,d=Math.hypot(dx,dy)+30;ob.vx+=dx/d*.9;ob.vy+=dy/d*.9}
-  ob.vx*=.975;ob.vy*=.975;const sp=1+mid*3;ob.x+=ob.vx*sp;ob.y+=ob.vy*sp;ob.rot+=ob.vr*(1+high*5);ob.life-=ob.decay;
+  if(swim.has(ob.k)){const v=Math.hypot(ob.vx,ob.vy)||1,a=Math.atan2(ob.vy,ob.vx)+Math.sin(t*2+ob.ph)*.03,m=Math.max(v*.985,ob.k==='bird'?3:2);ob.vx=Math.cos(a)*m;ob.vy=Math.sin(a)*m}
+  else if(ob.k==='petal'){ob.vx=ob.vx*.97+Math.sin(t*1.5+ob.ph)*.25;ob.vy=ob.vy*.97+.12}
+  else{ob.vx*=.975;ob.vy*=.975}const sp=1+mid*3;ob.x+=ob.vx*sp;ob.y+=ob.vy*sp;ob.rot+=ob.vr*(1+high*5);ob.life-=ob.decay;
   if(ob.x<-80)ob.x=W+80;if(ob.x>W+80)ob.x=-80;if(ob.y<-80)ob.y=H+80;if(ob.y>H+80)ob.y=-80;
-  const s=1+bass*1.1;o.save();o.translate(ob.x,ob.y);o.rotate(ob.rot);
+  const s=1+bass*1.1;o.save();o.translate(ob.x,ob.y);o.rotate(swim.has(ob.k)?Math.atan2(ob.vy,ob.vx):ob.rot);if(ob.k==='petal')o.scale(Math.cos(t*3+ob.ph),1);
   const col=`hsla(${(ob.h+t*40)%360},100%,${52+high*25}%,${Math.min(1,ob.life*1.5)*.9})`;
   shape(o,ob,s);if(lineK.has(ob.k)||!ob.fill){o.strokeStyle=col;o.lineWidth=2.5+bass*3;o.stroke()}else{o.fillStyle=col;o.fill()}
   o.restore()}
  items=items.filter(ob=>ob.life>0);if(items.length<40)spawnAt(rnd(0,W),rnd(0,H),2,.6);
 }
+// moving aurora background: drifting colour blobs + slow rotating stripes, all pulsing with the bass
+function drawBg(){const p=pals[palI];x.fillStyle=`hsl(${(p[0]+t*20)%360},70%,${8+bass*8}%)`;x.fillRect(0,0,W,H);
+ x.globalCompositeOperation='lighter';const M=Math.max(W,H);
+ for(let i=0;i<6;i++){const bx=W/2+Math.cos(t*.3*(i%3+1)+i*1.7)*W*.45,by=H/2+Math.sin(t*.23*(i%2+1)+i*2.3)*H*.45,br=M*(.35+.15*Math.sin(t+i)+bass*.15);
+  const g=x.createRadialGradient(bx,by,0,bx,by,br),h=(p[i%p.length]+t*30)%360;g.addColorStop(0,`hsla(${h},100%,55%,.45)`);g.addColorStop(1,`hsla(${h},100%,50%,0)`);
+  x.fillStyle=g;x.fillRect(0,0,W,H)}
+ x.save();x.translate(W/2,H/2);x.rotate(-t*.08);for(let i=0;i<24;i++){x.rotate(Math.PI/12);x.fillStyle=`hsla(${(hue+i*15)%360},100%,60%,${.04+.05*bass})`;
+  x.beginPath();x.moveTo(0,0);x.lineTo(M,-M*.06);x.lineTo(M,M*.06);x.closePath();x.fill()}x.restore();x.globalCompositeOperation='source-over'}
 function frame(now){t=now/1000;analyse(now);drawScene(now);
- x.setTransform(dpr,0,0,dpr,0,0);x.globalCompositeOperation='source-over';x.fillStyle='#050409';x.fillRect(0,0,W,H);
+ x.setTransform(dpr,0,0,dpr,0,0);x.globalCompositeOperation='source-over';drawBg();x.globalCompositeOperation='lighter';
  const n=syms[symI],sx=rnd(-shake,shake),sy=rnd(-shake,shake);shake*=.85;zoom+=(1-zoom)*.15;
  x.save();x.translate(W/2+sx,H/2+sy);x.scale(zoom,zoom);x.rotate(t*.05);
  if(n===1){x.drawImage(off,-W/2,-H/2,W,H)}
