@@ -2439,6 +2439,7 @@ function computePose(p){
     const base = lerpPose(READY, POSES[side].back1, 0.6);
     pose = { h: [base.h[0], base.h[1] + a * (0.06 + 0.22 * hustle), base.h[2] + Math.abs(a) * (0.03 + 0.12 * hustle)], r: base.r, l: base.l === 'grip' ? 'grip' : [base.l[0], base.l[1] - a * (0.08 + 0.3 * hustle), base.l[2] + Math.abs(a) * 0.1 * hustle], tw: (base.tw || 0) * 0.8 * (1 - 0.5 * hustle), bend: 0.12 + 0.15 * sprint + 0.25 * hustle, cr: 0.04 + 0.04 * sprint + 0.04 * hustle };
   } else pose = netPos && state === 'rally' ? READY_NET : READY;
+  if (state === 'serve' && p === servingPlayer() && pose && pose.hy === undefined) { const f = -2.1 * ((pose.yw || 0) + 0.5 * (pose.tw || 0)); pose = { ...pose, hy: Math.max(-1.8, Math.min(1.8, f)) }; } // サーブ中は顔をコート（相手）側へ向ける
   return { pose, yaw, ph, mv, sprint, sideStep, hustle };
 }
 
