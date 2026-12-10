@@ -1783,7 +1783,7 @@ function update(dt){
       if (sp.isHuman && sp.serveReq) serveQueued = true;
       // サーブを打つまで、ずっとボールをつき続ける
       const q = dribbleQ(timer);
-      ball.x = sp.x + 0.4 * sg * (sp.lefty ? -1 : 1); ball.y = sp.y - sg * 0.38; ball.z = 0.06 + 0.5 * q; // 足の前、かがんだ左手の下
+      if (sp.lhW) { ball.x = sp.lhW[0]; ball.y = sp.lhW[1]; ball.z = 0.06 + Math.max(0, sp.lhW[2] - 0.13) * q; } else { ball.x = sp.x + 0.4 * sg * (sp.lefty ? -1 : 1); ball.y = sp.y - sg * 0.38; ball.z = 0.06 + 0.5 * q; } // 左手の真下でつく
       ball.vx = ball.vy = ball.vz = 0;
       const caught = dribblePause(timer) || (q > 0.9 && ((timer % DRIB_CYCLE) % 0.5) / 0.5 > 0.5); // ボールが手に戻ってきた瞬間だけトスに移る
       if (timer >= 0.5 && caught && (sp.isHuman ? serveQueued : timer > DRIB + 0.5)) {
@@ -2423,7 +2423,9 @@ function computePose(p){
     // トス：両腕をいっしょに下ろす → 左手を上へ伸ばしひざを深く曲げ背中を反らす（トロフィー）→ ラケットを背中に落とす
     // 高いトスの間、トロフィーポーズでしっかり止まってから、打つ直前にラケットを背中に落とす
     const dropAt = tossTc - 0.22; // ラケットを落とすのは打つ直前だけ。それまでトロフィーポーズで待つ
-    pose = tossT < 0.15 ? lerpPose(SERVE_READY, SERVE_DOWN, tossT / 0.15) : tossT < 0.38 ? lerpPose(SERVE_DOWN, SERVE_TROPHY, (tossT - 0.15) / 0.23) : tossT < dropAt ? SERVE_TROPHY : lerpPose(SERVE_TROPHY, SERVE_DROP, (tossT - dropAt) / 0.18);
+    const DR = { ...SERVE_DRIB, l: [SERVE_DRIB.l[0], SERVE_DRIB.l[1], SERVE_DRIB.l[2] + 0.25] }; // ボールつきの最後の形からそのまま続ける
+    pose = tossT < 0.22 ? lerpPose(DR, SERVE_DOWN, tossT / 0.22) : tossT < 0.55 ? lerpPose(SERVE_DOWN, SERVE_TROPHY, (tossT - 0.22) / 0.33) : tossT < dropAt ? SERVE_TROPHY : lerpPose(SERVE_TROPHY, SERVE_DROP, (tossT - dropAt) / 0.18);
+    if (tossT < 0.55) { const u = Math.min(1, tossT / 0.55), e = u * u * (3 - 2 * u); pose = { ...pose, yw: (SERVE_DRIB.yw || 0) + ((SERVE_TROPHY.yw || 0) - (SERVE_DRIB.yw || 0)) * e }; } // 体の向きは行ったり戻ったりせず、一方向にだけ回す
   } else if ((p.prep || 0) > 0.03 && POSES[p.prepType]) {
     pose = prepPose(p);
     if (isServe && lastHitter && lastHitter !== p && p.prepType[1] === 's' && !(p.isHuman && p.inp && (p.inp.power || p.inp.lob || p.inp.drop || p.inp.slice))) pose = lerpPose(READY, pose, 0.6); // リターンはテイクバックも小さく
@@ -2538,6 +2540,7 @@ function updateRig(R){
     R.fists[i].position.copy(H).addScaledVector(fd, 0.0); R.fists[i].userData.fd = fd;
     handsW.push(H);
   });
+  if (handsW[1]) p.lhW = [handsW[1].x, handsW[1].z, handsW[1].y]; // 左手の位置（ボールつきでボールを手の真下に置く）
   // ラケット（手首から先。向きはポーズの r に従うので、前腕とは別に手首が曲がる）
   const h = pose.h, rv = pose.r;
   const base = W(...h), Hp = handsW[0].clone();
@@ -2899,7 +2902,7 @@ function viewerUpdate(dt){
       if (!tossing && p.st > 5) {
         state = 'serve'; timer = t;
         const q = dribbleQ(timer);
-        ball.x = p.x + 0.4 * sg; ball.y = p.y - sg * 0.38; ball.z = 0.06 + 0.5 * q;
+        if (p.lhW) { ball.x = p.lhW[0]; ball.y = p.lhW[1]; ball.z = 0.06 + Math.max(0, p.lhW[2] - 0.13) * q; } else { ball.x = p.x + 0.4 * sg; ball.y = p.y - sg * 0.38; ball.z = 0.06 + 0.5 * q; }
         if (t >= DRIB + 0.3 && vwOnce('toss')) {
           tossing = true; tossT = 0; ball.vz = TOSS_VZ;
           tossTc = TOSS_VZ / G + Math.sqrt(2 * Math.max(0, ball.z + TOSS_VZ * TOSS_VZ / (2 * G) - SERVE_HIT_Z) / G);
