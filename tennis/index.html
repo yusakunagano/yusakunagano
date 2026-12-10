@@ -2424,8 +2424,8 @@ function computePose(p){
     // 高いトスの間、トロフィーポーズでしっかり止まってから、打つ直前にラケットを背中に落とす
     const dropAt = tossTc - 0.22; // ラケットを落とすのは打つ直前だけ。それまでトロフィーポーズで待つ
     const DR = { ...SERVE_DRIB, l: [SERVE_DRIB.l[0], SERVE_DRIB.l[1], SERVE_DRIB.l[2] + 0.18] }; // ボールつきの最後の形からそのまま続ける
-    pose = tossT < 0.22 ? lerpPose(DR, SERVE_DOWN, tossT / 0.22) : tossT < 0.55 ? lerpPose(SERVE_DOWN, SERVE_TROPHY, (tossT - 0.22) / 0.33) : tossT < dropAt ? SERVE_TROPHY : lerpPose(SERVE_TROPHY, SERVE_DROP, (tossT - dropAt) / 0.18);
-    if (tossT < 0.55) { const u = Math.min(1, tossT / 0.55), e = u * u * (3 - 2 * u); pose = { ...pose, yw: (SERVE_DRIB.yw || 0) + ((SERVE_TROPHY.yw || 0) - (SERVE_DRIB.yw || 0)) * e }; } // 体の向きは行ったり戻ったりせず、一方向にだけ回す
+    pose = tossT < 0.5 ? lerpPose(DR, SERVE_TROPHY, tossT / 0.5) /* ボールをついている姿勢から、そのまま左手でボールを上へ送り出す */ : tossT < dropAt ? SERVE_TROPHY : lerpPose(SERVE_TROPHY, SERVE_DROP, (tossT - dropAt) / 0.18);
+    if (tossT < 0.5) { const u = Math.min(1, tossT / 0.5), e = u * u * (3 - 2 * u); pose = { ...pose, yw: (SERVE_DRIB.yw || 0) + ((SERVE_TROPHY.yw || 0) - (SERVE_DRIB.yw || 0)) * e }; } // 体の向きは行ったり戻ったりせず、一方向にだけ回す
   } else if ((p.prep || 0) > 0.03 && POSES[p.prepType]) {
     pose = prepPose(p);
     if (isServe && lastHitter && lastHitter !== p && p.prepType[1] === 's' && !(p.isHuman && p.inp && (p.inp.power || p.inp.lob || p.inp.drop || p.inp.slice))) pose = lerpPose(READY, pose, 0.6); // リターンはテイクバックも小さく
@@ -2941,10 +2941,9 @@ const regPose = (k, name, pose, grp) => { POSE_REG[k] = { name, pose }; POSE_GRP
 regPose('READY', '構え（後ろ）', READY, '構え');
 regPose('READY_NET', '構え（ネット前）', READY_NET, '構え');
 regPose('SERVE_DRIB', 'サーブ①ボールをつく', SERVE_DRIB, 'サーブ（順番どおり）');
-regPose('SERVE_DOWN', 'サーブ②腕を下ろす（トス開始）', SERVE_DOWN, 'サーブ（順番どおり）');
-regPose('SERVE_TROPHY', 'サーブ③トロフィーポーズ', SERVE_TROPHY, 'サーブ（順番どおり）');
-regPose('SERVE_DROP', 'サーブ④ラケットを背中に落とす', SERVE_DROP, 'サーブ（順番どおり）');
-[['hit', '⑤打点'], ['mid', '⑥振り抜き途中'], ['fol', '⑦フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
+regPose('SERVE_TROPHY', 'サーブ②トロフィーポーズ', SERVE_TROPHY, 'サーブ（順番どおり）');
+regPose('SERVE_DROP', 'サーブ③ラケットを背中に落とす', SERVE_DROP, 'サーブ（順番どおり）');
+[['hit', '④打点'], ['mid', '⑤振り抜き途中'], ['fol', '⑥フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
 for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && !POSE_REG[k + '.' + ph]) regPose(k + '.' + ph, (k === 'sm' ? 'スマッシュ' : POSE_GROUP[k]) + ' ' + PHASE_NAME[ph], POSES[k][ph], k === 'sm' ? 'スマッシュ（構え）' : POSE_GROUP[k]);
 // 体全体の向き（yw）の初期値：フォアは少し右向き、バックは少し左向き（打ち終わりに近いほど正面へ戻る）
 { const YW = { back1: 0.3, back2: 0.35, hit: 0.2, mid: 0.1, fol: 0.05 };
