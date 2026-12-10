@@ -69,13 +69,15 @@ function analyse(now){
 /* ---------- motifs ---------- */
 const kinds=['ring','star','tri','square','flower','wave','dots','heart','eye','bolt','spiral','cross','fish','fish','fish','bird','bird','bird','petal','petal','petal','petal'];
 const pals=[[330,50,190,270,120],[280,170,20,90,220],[0,210,60,300,140],[300,120,45,190,350],[200,330,90,30,260]];let palI=0;
-const swim=new Set(['fish','bird']);
+const swim=new Set(['fish','bird','butterfly']);
+const top=new Set(['fish','bird','petal','butterfly','jelly']);const crit=['fish','fish','bird','bird','butterfly','jelly','petal'];
+kinds.push('butterfly','butterfly','jelly','jelly');
 let items=[],bursts=[],trail=[];
 function pick(){const p=pals[palI];return(p[Math.random()*p.length|0]+rnd(-15,15)+360)%360}
 function spawnAt(px,py,n,pow){for(let i=0;i<n;i++){const a=rnd(0,6.283),sp=rnd(2,9)*pow;
  items.push({k:kinds[Math.random()*kinds.length|0],x:px,y:py,r:rnd(14,60)*(.5+pow*.5),h:pick(),rot:rnd(0,6.28),vr:rnd(-.12,.12),
  vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:rnd(.006,.016),fill:Math.random()<.6,ph:rnd(0,6.28)});
- const ob=items[items.length-1];if(swim.has(ob.k)){ob.decay*=.5;ob.fill=true}if(ob.k==='petal'){ob.decay*=.6;ob.fill=true}}if(items.length>260)items.splice(0,items.length-260)}
+ const ob=items[items.length-1];if(top.has(ob.k)){ob.decay*=.4;ob.fill=true;ob.r=rnd(26,58)*(.7+pow*.3)}}if(items.length>260)items.splice(0,items.length-260)}
 function beat(p){beatN++;hue=(hue+47)%360;flash=Math.min(1,.35*p);shake=14*p;zoom=1+.06*p;
  if(beatN%8===0){palI=(palI+1)%pals.length;glitch=1}
  if(beatN%16===0)glitch=1;
@@ -111,6 +113,10 @@ function shape(g,ob,s){const r=ob.r*s;g.beginPath();
  case'bird':{const f=Math.sin(t*12+ob.ph)*r*.7;g.moveTo(r*.5,0);g.quadraticCurveTo(0,-r*.15,-r*.5,0);g.quadraticCurveTo(0,r*.15,r*.5,0);
   g.moveTo(r*.15,0);g.quadraticCurveTo(-r*.2,-f*.6-r*.2,-r*.45,-f);g.quadraticCurveTo(-r*.1,-f*.3,r*.15,0);
   g.moveTo(r*.15,0);g.quadraticCurveTo(-r*.2,f*.6+r*.2,-r*.45,f);g.quadraticCurveTo(-r*.1,f*.3,r*.15,0);break}
+ case'butterfly':{const f=.35+.65*Math.abs(Math.sin(t*10+ob.ph));g.ellipse(-r*.1,-r*.45*f,r*.55,r*.4*f,-.5,0,7);g.moveTo(r*.3,r*.3*f);g.ellipse(-r*.15,r*.45*f,r*.55,r*.4*f,.5,0,7);
+  g.moveTo(-r*.5,-r*.2*f);g.ellipse(-r*.55,-r*.25*f,r*.35,r*.25*f,-.9,0,7);g.moveTo(-r*.5,r*.2*f);g.ellipse(-r*.55,r*.25*f,r*.35,r*.25*f,.9,0,7);g.moveTo(r*.5,0);g.ellipse(0,0,r*.5,r*.08,0,0,7);break}
+ case'jelly':{const p=1+.15*Math.sin(t*6+ob.ph);g.moveTo(-r*p,0);g.quadraticCurveTo(-r*p,-r*1.1,0,-r*1.1);g.quadraticCurveTo(r*p,-r*1.1,r*p,0);
+  for(let i=4;i>=-4;i--){g.lineTo(i*r*p/4,Math.sin(i+t*5)*r*.08)}for(let i=-3;i<=3;i+=2){g.moveTo(i*r/4,0);g.quadraticCurveTo(i*r/4+Math.sin(t*4+i)*r*.3,r*.7,i*r/4,r*1.3)}break}
  case'petal':g.moveTo(0,-r);g.bezierCurveTo(r*.7,-r*.5,r*.5,r*.6,0,r*.8);g.bezierCurveTo(-r*.5,r*.6,-r*.7,-r*.5,0,-r);g.moveTo(0,-r*.7);g.lineTo(-r*.08,-r*.95);break;}
 }
 const lineK=new Set(['ring','wave','spiral','eye']);
@@ -135,15 +141,30 @@ function drawScene(now){
  for(const ob of items){
   if(ptr.down){const dx=ptr.x-ob.x,dy=ptr.y-ob.y,d=Math.hypot(dx,dy)+30;ob.vx+=dx/d*.9;ob.vy+=dy/d*.9}
   if(swim.has(ob.k)){const v=Math.hypot(ob.vx,ob.vy)||1,a=Math.atan2(ob.vy,ob.vx)+Math.sin(t*2+ob.ph)*.03,m=Math.max(v*.985,ob.k==='bird'?3:2);ob.vx=Math.cos(a)*m;ob.vy=Math.sin(a)*m}
+  else if(ob.k==='jelly'){ob.vx*=.97;ob.vy=ob.vy*.97-.06-.3*Math.max(0,Math.sin(t*6+ob.ph))*.3}
   else if(ob.k==='petal'){ob.vx=ob.vx*.97+Math.sin(t*1.5+ob.ph)*.25;ob.vy=ob.vy*.97+.12}
   else{ob.vx*=.975;ob.vy*=.975}const sp=1+mid*3;ob.x+=ob.vx*sp;ob.y+=ob.vy*sp;ob.rot+=ob.vr*(1+high*5);ob.life-=ob.decay;
   if(ob.x<-80)ob.x=W+80;if(ob.x>W+80)ob.x=-80;if(ob.y<-80)ob.y=H+80;if(ob.y>H+80)ob.y=-80;
+  if(top.has(ob.k))continue;
   const s=1+bass*1.1;o.save();o.translate(ob.x,ob.y);o.rotate(swim.has(ob.k)?Math.atan2(ob.vy,ob.vx):ob.rot);if(ob.k==='petal')o.scale(Math.cos(t*3+ob.ph),1);
   const col=`hsla(${(ob.h+t*40)%360},100%,${52+high*25}%,${Math.min(1,ob.life*1.5)*.9})`;
   shape(o,ob,s);if(lineK.has(ob.k)||!ob.fill){o.strokeStyle=col;o.lineWidth=2.5+bass*3;o.stroke()}else{o.fillStyle=col;o.fill()}
   o.restore()}
  items=items.filter(ob=>ob.life>0);if(items.length<40)spawnAt(rnd(0,W),rnd(0,H),2,.6);
+ if(items.filter(ob=>top.has(ob.k)).length<14)spawnCreature();
 }
+// creatures: a crisp top layer, outside the kaleidoscope so fish, birds and butterflies stay readable
+function spawnCreature(){const k=crit[Math.random()*crit.length|0],side=Math.random()<.5,sp=rnd(2,4);
+ items.push({k,x:side?-60:W+60,y:k==='jelly'?H+60:k==='petal'?-60:rnd(H*.1,H*.85),r:rnd(30,60),h:pick(),rot:rnd(0,6.28),vr:rnd(-.05,.05),
+  vx:(side?1:-1)*sp,vy:rnd(-.6,.6),life:1,decay:rnd(.0015,.003),fill:true,ph:rnd(0,6.28)});if(k==='petal')items.at(-1).x=rnd(0,W)}
+function drawCreatures(){x.globalCompositeOperation='source-over';
+ for(const ob of items){if(!top.has(ob.k))continue;const s=1+bass*.45,al=Math.min(1,ob.life*2);
+  x.save();x.translate(ob.x,ob.y);x.rotate(swim.has(ob.k)?Math.atan2(ob.vy,ob.vx):ob.k==='jelly'?0:ob.rot);if(ob.k==='petal')x.scale(Math.cos(t*3+ob.ph),1);
+  const h=(ob.h+t*40)%360;x.shadowColor=`hsla(${h},100%,60%,${al})`;x.shadowBlur=18+bass*30;
+  shape(x,ob,s);const g=x.createLinearGradient(-ob.r,-ob.r,ob.r,ob.r);g.addColorStop(0,`hsla(${h},100%,62%,${al})`);g.addColorStop(1,`hsla(${(h+70)%360},100%,58%,${al})`);
+  x.fillStyle=g;x.globalAlpha=ob.k==='jelly'?.75:1;x.fill();x.shadowBlur=0;x.globalAlpha=1;x.strokeStyle=`rgba(255,255,255,${al*.85})`;x.lineWidth=1.6;x.stroke();
+  if(ob.k==='fish'||ob.k==='bird'){x.fillStyle=`rgba(10,8,20,${al})`;x.beginPath();x.arc(ob.r*s*(ob.k==='fish'?.55:.38),-ob.r*s*.08,ob.r*s*.08,0,7);x.fill()}
+  x.restore()}}
 // moving aurora background: drifting colour blobs + slow rotating stripes, all pulsing with the bass
 function drawBg(){const p=pals[palI];x.fillStyle=`hsl(${(p[0]+t*20)%360},70%,${8+bass*8}%)`;x.fillRect(0,0,W,H);
  x.globalCompositeOperation='lighter';const M=Math.max(W,H);
@@ -160,7 +181,7 @@ function frame(now){t=now/1000;analyse(now);drawScene(now);
  else{const R=Math.hypot(W,H);for(let i=0;i<n;i++){x.save();x.rotate(i*2*Math.PI/n);if(i%2)x.scale(1,-1);
   x.beginPath();x.moveTo(0,0);x.arc(0,0,R,-Math.PI/n-.002,Math.PI/n+.002);x.closePath();x.clip();
   x.drawImage(off,-W/2,-H/2,W,H);x.restore()}}
- x.restore();
+ x.restore();drawCreatures();x.globalCompositeOperation='source-over';
  // chromatic split + glitch slices
  const ca=2+bass*10;x.globalCompositeOperation='lighter';x.globalAlpha=.25;
  x.drawImage(c,ca*dpr,0,W*dpr,H*dpr,0,0,W,H);x.drawImage(c,0,0,W*dpr,H*dpr,ca,0,W,H);x.globalAlpha=1;
