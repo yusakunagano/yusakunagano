@@ -2593,7 +2593,7 @@ function updateRig(R){
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
   for (const [i, fs] of R.fists.entries()) { // 手の向き：前腕の先に、柄を横切るように握る
     if (i === 0 && fs.userData.basis) { const [bx, by, bz] = fs.userData.basis; fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz)); fs.scale.set(1, 1, -1); continue; }
-    const fy = fs.userData.fd; let fx = yAx.clone().addScaledVector(fy, -yAx.dot(fy)); if (fx.lengthSq() < 1e-4) fx = new V3(1, 0, 0); fx.normalize(); // 左手も親指の側をラケットの先へ向ける（逆手には持たない）
+    const fy = fs.userData.fd, ref = pose.l === 'grip' ? yAx : new V3(0, 1, 0); let fx = ref.clone().addScaledVector(fy, -ref.dot(fy)); /* 両手で持つ時だけラケットに合わせる。片手の時は右手首と連動しない */ if (fx.lengthSq() < 1e-4) fx = new V3(1, 0, 0); fx.normalize(); // 左手も親指の側をラケットの先へ向ける（逆手には持たない）
     if (i === 1 && pose.wl) fx.applyAxisAngle(fy, hand * pose.wl); // 左手首を回す（前腕を軸に一周できる）
     fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, fy, new V3().crossVectors(fx, fy))); }
   if (p.throwT !== undefined && p.throwT > 0.12) { // 振り下ろした手からラケットが離れ、地面にたたきつけられて曲がる
