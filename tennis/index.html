@@ -1656,7 +1656,7 @@ const DRIB = 1.5; // ボールつきの時間（0.5秒×3回）
 // ボールつきのリズム：3回ついて少し間をあけ（ボールを持って止まる）、また3回…をくり返す
 const DRIB_CYCLE = DRIB + 0.8;
 function dribblePause(t){ return (t % DRIB_CYCLE) >= DRIB; }
-function dribbleQ(t){ const c = t % DRIB_CYCLE; if (c >= DRIB) return 1; const f = (c % 0.5) / 0.5; return (2 * f - 1) * (2 * f - 1); } // 1=手元, 0=地面
+function dribbleQ(t){ const c = t % DRIB_CYCLE; if (c >= DRIB) return 1; const f = (c % 0.5) / 0.5; const u = 1 - Math.abs(2 * f - 1); return 1 - u * u; } // 1=手元, 0=地面。手元ではゆっくり、地面で跳ねる瞬間がいちばん速い
 
 function inCourt(x, y, team){ // does (x,y) lie in team's court half?
   const W = mode === 'doubles' ? DW : SW;
