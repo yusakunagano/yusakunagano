@@ -2544,13 +2544,14 @@ function updateRig(R){
     const s = [sa * twc, -sa * tws, 1.17];
     const S0 = W(...s), Ht = W(...hand); if (i === 0 && R.hitOff && R.hitW > 0) Ht.addScaledVector(R.hitOff, R.hitW); // 打った瞬間はラケット面がボールに来るよう手を寄せる
     const dir = new V3().subVectors(Ht, S0); let d = dir.length(); dir.normalize();
-    { const ek = (i === 0 ? pose.er : pose.el) || 0; if (ek > 0) d += (L1 + L2 - d) * ek; else if (ek < 0) d *= 1 + 0.75 * ek; } // ひじを伸ばす／たたむ（肩と手の距離を変える）
-    d = Math.min(d, L1 + L2 - 0.002); d = Math.max(d, 0.12);
+    const ekA = (i === 0 ? pose.er : pose.el) || 0, maxD = L1 + L2 - (ekA > 0.97 ? 1e-5 : 0.002); // 伸ばし切るときは完全にまっすぐ
+    if (ekA > 0) d += (L1 + L2 - d) * Math.min(1, ekA / 0.97); else if (ekA < 0) d *= 1 + 0.75 * ekA; // ひじを伸ばす／たたむ（肩と手の距離を変える）
+    d = Math.min(d, maxD); d = Math.max(d, 0.12);
     let H = S0.clone().addScaledVector(dir, d);
     { // 体の反対側へ手を伸ばすときは、胸の前を通す（腕が背中に回らないように）
       const C0 = W(0, 0, 1.0), fW = W(tws, twc, 1.0).sub(C0).normalize(), rW = W(twc, -tws, 1.0).sub(C0).normalize();
       const rel = H.clone().sub(C0), cross = Math.max(0, -rel.dot(rW) * Math.sign(sa)), minF = 0.2 + 0.35 * cross, f0 = rel.dot(fW);
-      if (i === 0 && f0 < minF) { H.addScaledVector(fW, (minF - f0) * 0.5); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), L1 + L2 - 0.002); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
+      if (i === 0 && f0 < minF) { H.addScaledVector(fW, (minF - f0) * 0.5); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), maxD); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
     const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
     // 肘の向き：ふだんは外・後ろ・下。サーブ／スマッシュの右腕は肘を高く上げて曲げる（外・上）
     const eu = i === 0 ? (pose.eu || 0) : 0;
