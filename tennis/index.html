@@ -2581,9 +2581,10 @@ function updateRig(R){
   const xAx = new V3().crossVectors(yAx, hint).normalize(), zAx = new V3().crossVectors(xAx, yAx);
   R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
   { // 手は柄に合わせて向け（イースタングリップ：手のひらがラケット面と平行）、柄が指の輪の中心を通るようにする
-    const f0 = R.fists[0].userData.fd; let hint0 = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint0)) > 0.9) hint0 = new V3(0, 1, 0); hint0.applyQuaternion(wrQ);
+    const f0 = R.fists[0].userData.fd; let hint0 = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint0)) > 0.9) hint0 = new V3(0, 1, 0);
     let gy = new V3().crossVectors(yAx, hint0).normalize(); if (gy.dot(f0) < 0) gy.negate(); // ラケットの横方向（面に沿う）を指の付け根の向きに
     const gp = f0.clone().addScaledVector(yAx, -f0.dot(yAx)); if (gp.lengthSq() > 1e-4) gy.lerp(gp.normalize(), 0.25).normalize(); // 手首が無理に曲がらないよう少しだけ前腕へ寄せる
+    gy.applyQuaternion(wrQ); // 手首を回した分だけ手も回す（一周しても途中で裏返らない）
     const gz = new V3().crossVectors(yAx, gy);
     R.fists[0].userData.basis = [yAx.clone(), gy, gz]; // 親指の側にラケットの先が来る
     const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, 0.012); // 右手にするため手を鏡写しにしている（親指が柄の左側へ回る）
@@ -2989,7 +2990,7 @@ function savePoseEdits(){ try { localStorage.setItem('tennisPoseEdits', JSON.str
 let edPose = null, edKey = 'READY';
 const ED_SLIDERS = [ // 並び：右手 → 左手 → 右足 → 左足 → 体（6番目はまとまりの見出し）
   ['h', 0, '右手：左右（＋が右）', -1, 1, '右手・ラケット'], ['h', 1, '右手：前後（＋が前）', -1, 1, '右手・ラケット'], ['h', 2, '右手：高さ', 0.2, 2.5, '右手・ラケット'],
-  ['eu', -1, '右ひじを上げる', 0, 1, '右手・ラケット'], ['wr', -1, '右手首を回す（ラケット面の向き、＋で外へ）', -1.6, 1.6, '右手・ラケット'],
+  ['eu', -1, '右ひじを上げる', 0, 1, '右手・ラケット'], ['wr', -1, '右手首を回す（一周できる。ラケット面の向き）', -3.14, 3.14, '右手・ラケット'],
   ['r', 0, 'ラケットの向き：左右', -1, 1, '右手・ラケット'], ['r', 1, 'ラケットの向き：前後', -1, 1, '右手・ラケット'], ['r', 2, 'ラケットの向き：上下', -1, 1, '右手・ラケット'],
   ['l', 0, '左手：左右', -1, 1, '左手'], ['l', 1, '左手：前後', -1, 1, '左手'], ['l', 2, '左手：高さ', 0.2, 2.5, '左手'],
   ['sr', -1, '右足の前後', -0.6, 0.6, '右足'], ['kr', -1, '右足を上げる', 0, 0.7, '右足'],
