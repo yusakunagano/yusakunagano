@@ -2968,8 +2968,9 @@ regPose('READY', '構え（後ろ）', READY, '構え');
 regPose('READY_NET', '構え（ネット前）', READY_NET, '構え');
 regPose('SERVE_DRIB', 'サーブ①ボールをつく', SERVE_DRIB, 'サーブ（順番どおり）');
 regPose('SERVE_TROPHY', 'サーブ②トロフィーポーズ（ラケットを背中に落とすも共通）', SERVE_TROPHY, 'サーブ（順番どおり）');
-[['hit', '③打点'], ['mid', '④振り抜き途中'], ['fol', '⑤フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
-for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && !POSE_REG[k + '.' + ph]) regPose(k + '.' + ph, (k === 'sm' ? 'スマッシュ' : POSE_GROUP[k]) + ' ' + PHASE_NAME[ph], POSES[k][ph], k === 'sm' ? 'スマッシュ（構え）' : POSE_GROUP[k]);
+POSES.sm.fol = POSES.sm.mid; // 振り抜き途中とフィニッシュは同じポーズ（④を直せば両方変わる）
+[['hit', '③打点'], ['mid', '④振り抜き〜フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
+for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && !POSE_REG[k + '.' + ph] && !(k === 'sm' && ph === 'fol')) regPose(k + '.' + ph, (k === 'sm' ? 'スマッシュ' : POSE_GROUP[k]) + ' ' + PHASE_NAME[ph], POSES[k][ph], k === 'sm' ? 'スマッシュ（構え）' : POSE_GROUP[k]);
 // 体全体の向き（yw）の初期値：フォアは少し右向き、バックは少し左向き（打ち終わりに近いほど正面へ戻る）
 { const YW = { back1: 0.3, back2: 0.35, hit: 0.2, mid: 0.1, fol: 0.05 };
   for (const [k, sg] of [['fs', 1], ['fsl', 1], ['bsl', -1], ['fvs', 1], ['bvs', -1], ['fv', 1], ['jk', 1], ['bs', -1], ['bs1', -1], ['bv', -1], ['bjk', -1]])
