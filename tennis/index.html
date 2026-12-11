@@ -2464,13 +2464,13 @@ function updateRig(R){
   const tgt = cp.pose, inSwing = (p.st ?? 9) < 0.5;
   const kk = 1 - Math.exp(-frameDt * (inSwing ? 26 : 14)); // 毎フレーム少しずつ追いかけて、角をまるめる
   const tl = tgt.l === 'grip' ? null : tgt.l;
-  if (!R.sm) R.sm = { h: tgt.h.slice(), r: tgt.r.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, hy: 0, hp: 0, yaw: cp.yaw };
+  if (!R.sm) R.sm = { h: tgt.h.slice(), r: tgt.r.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, hy: 0, hp: 0, wr: 0, yaw: cp.yaw };
   const sm = R.sm, ap = (a, b) => { for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * kk; };
   ap(sm.h, tgt.h); ap(sm.r, tgt.r);
   ap(sm.l, tl || [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1]);
-  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
+  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
   sm.yaw += (cp.yaw - sm.yaw) * (1 - Math.exp(-frameDt * 12));
-  const pose = { h: sm.h, r: sm.r, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp };
+  const pose = { h: sm.h, r: sm.r, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp, wr: sm.wr };
   if (!tl) sm.l = [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1];
   const hand = p.lefty ? -1 : 1, hsc = (p.char ? p.char.h : 1.8) / 1.8; // 左利きは左右反転、身長で大きさを変える
   const yaw = sm.yaw + hand * (pose.yw || 0); // 体全体（足ごと）の向き：フォアは右向き、バックは左向き
@@ -2577,10 +2577,11 @@ function updateRig(R){
       if (c > cmax || c < cmin) { const nc = Math.min(cmax, Math.max(cmin, c)); let pp = yAx.clone().addScaledVector(f0, -c); if (pp.lengthSq() < 1e-6) pp = new V3(0, 1, 0).addScaledVector(f0, -f0.y); pp.normalize();
         yAx.copy(f0).multiplyScalar(nc).addScaledVector(pp, Math.sqrt(1 - nc * nc)).normalize(); } } }
   let hint = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint)) > 0.9) hint = new V3(0, 1, 0);
+  const wrQ = new THREE.Quaternion().setFromAxisAngle(yAx, hand * (pose.wr || 0)); hint.applyQuaternion(wrQ); // 手首を回す：柄を軸にラケット面と手を一緒に回す
   const xAx = new V3().crossVectors(yAx, hint).normalize(), zAx = new V3().crossVectors(xAx, yAx);
   R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
   { // 手は柄に合わせて向け（イースタングリップ：手のひらがラケット面と平行）、柄が指の輪の中心を通るようにする
-    const f0 = R.fists[0].userData.fd; let hint0 = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint0)) > 0.9) hint0 = new V3(0, 1, 0);
+    const f0 = R.fists[0].userData.fd; let hint0 = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint0)) > 0.9) hint0 = new V3(0, 1, 0); hint0.applyQuaternion(wrQ);
     let gy = new V3().crossVectors(yAx, hint0).normalize(); if (gy.dot(f0) < 0) gy.negate(); // ラケットの横方向（面に沿う）を指の付け根の向きに
     const gp = f0.clone().addScaledVector(yAx, -f0.dot(yAx)); if (gp.lengthSq() > 1e-4) gy.lerp(gp.normalize(), 0.25).normalize(); // 手首が無理に曲がらないよう少しだけ前腕へ寄せる
     const gz = new V3().crossVectors(yAx, gy);
@@ -2814,7 +2815,7 @@ function lerpPose(A, B, t, lin){
   const gl = (P0) => P0.l === 'grip' ? [P0.h[0] - 0.02, P0.h[1] - 0.04, P0.h[2] - 0.1] : P0.l;
   const l = (A.l === 'grip' && B.l === 'grip') ? 'grip' : lerp3(gl(A), gl(B), t);
   const o = { h: lerp3(A.h, B.h, t), r: lerp3(A.r, B.r, t), l };
-  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp']) o[k] = (A[k] || 0) + ((B[k] || 0) - (A[k] || 0)) * t;
+  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr']) o[k] = (A[k] || 0) + ((B[k] || 0) - (A[k] || 0)) * t;
   return o;
 }
 // 準備動作：構え → 高く引く(back1) → ラケットを落とす(back2)
@@ -2970,7 +2971,7 @@ for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES
 { const YW = { back1: 0.3, back2: 0.35, hit: 0.2, mid: 0.1, fol: 0.05 };
   for (const [k, sg] of [['fs', 1], ['fsl', 1], ['bsl', -1], ['fvs', 1], ['bvs', -1], ['fv', 1], ['jk', 1], ['bs', -1], ['bs1', -1], ['bv', -1], ['bjk', -1]])
     for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && POSES[k][ph].yw === undefined) POSES[k][ph].yw = sg * YW[ph]; }
-const POSE_KEYS_ALL = ['h', 'r', 'l', 'yw', 'tw', 'bend', 'cr', 'sl', 'sr', 'kl', 'kr', 'eu', 'hy', 'hp'];
+const POSE_KEYS_ALL = ['h', 'r', 'l', 'yw', 'tw', 'bend', 'cr', 'sl', 'sr', 'kl', 'kr', 'eu', 'hy', 'hp', 'wr'];
 const clonePose = (o) => JSON.parse(JSON.stringify(o));
 const POSE_DEFAULT = {}; for (const k in POSE_REG) POSE_DEFAULT[k] = clonePose(POSE_REG[k].pose);
 function applyPoseData(target, data){ for (const key of POSE_KEYS_ALL) { if (key in data) target[key] = Array.isArray(data[key]) ? data[key].slice() : data[key]; else if (!['h', 'r', 'l'].includes(key)) delete target[key]; } }
@@ -2992,7 +2993,7 @@ const ED_SLIDERS = [
   ['l', 0, '左手：左右', -1, 1], ['l', 1, '左手：前後', -1, 1], ['l', 2, '左手：高さ', 0.2, 2.5],
   ['yw', -1, '体全体の向き（足ごと、＋で右向き）', -1.6, 1.6], ['tw', -1, '上半身のひねり（＋で右を向く）', -2, 2], ['bend', -1, '前かがみ（＋）／反り（−）', -1.2, 1.2], ['cr', -1, 'ひざの曲げ（腰を落とす）', -0.1, 0.4],
   ['sl', -1, '左足の前後', -0.6, 0.6], ['sr', -1, '右足の前後', -0.6, 0.6], ['kl', -1, '左足を上げる', 0, 0.7], ['kr', -1, '右足を上げる', 0, 0.7], ['eu', -1, '右ひじを上げる', 0, 1],
-  ['hy', -1, '顔の左右（＋で右を向く）', -1.2, 1.2], ['hp', -1, '顔の上下（＋で下を向く）', -0.8, 0.8],
+  ['wr', -1, '右手首を回す（ラケット面の向き、＋で外へ）', -1.6, 1.6], ['hy', -1, '顔の左右（＋で右を向く）', -1.2, 1.2], ['hp', -1, '顔の上下（＋で下を向く）', -0.8, 0.8],
 ];
 // 一連の流れの確認：選んでいるポーズのグループ（サーブなら①〜⑤）を順番になめらかにつないで再生する
 let edPlay = null; // { keys, t0, seg, loop }
