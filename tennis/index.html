@@ -1967,7 +1967,7 @@ const scene = new THREE.Scene();
   new THREE.TextureLoader().load('img/sky.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = renderer.outputEncoding; scene.background = t; }); // 本物の空の写真（360度パノラマ）
 }
 scene.fog = new THREE.Fog('#cfe3f2', 70, 140);
-const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 300);
+const camera = new THREE.PerspectiveCamera(45, 1, EDITOR ? 0.05 : 0.5, 300);
 
 // 自分の後ろの目線に近いカメラ。自分の左右の動きに少しついていく
 function viewSign(){ return human && human.team === 1 ? -1 : 1; }
@@ -2584,7 +2584,7 @@ function updateRig(R){
     let gy = new V3().crossVectors(yAx, hint0).normalize(); if (gy.dot(f0) < 0) gy.negate(); // ラケットの横方向（面に沿う）を指の付け根の向きに
     const gp = f0.clone().addScaledVector(yAx, -f0.dot(yAx)); if (gp.lengthSq() > 1e-4) gy.lerp(gp.normalize(), 0.25).normalize(); // 手首が無理に曲がらないよう少しだけ前腕へ寄せる
     const gz = new V3().crossVectors(yAx, gy);
-    R.fists[0].userData.basis = [yAx.clone(), gy, gz];
+    R.fists[0].userData.basis = [yAx.clone(), gy, gz]; // 親指の側にラケットの先が来る
     const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, 0.012); // 右手にするため手を鏡写しにしている（親指が柄の左側へ回る）
     Cp.copy(loopC).addScaledVector(yAx, 0.48); Hp.copy(loopC).addScaledVector(yAx, -0.04); } // 全長およそ68cm（グリップエンドは小指のすぐ下）
   R.racket.position.copy(Cp);
@@ -2595,7 +2595,7 @@ function updateRig(R){
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
   for (const [i, fs] of R.fists.entries()) { // 手の向き：前腕の先に、柄を横切るように握る
     if (i === 0 && fs.userData.basis) { const [bx, by, bz] = fs.userData.basis; fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz)); fs.scale.set(1, 1, -1); continue; }
-    const fy = fs.userData.fd; let fx = yAx.clone().addScaledVector(fy, -yAx.dot(fy)); if (fx.lengthSq() < 1e-4) fx = new V3(1, 0, 0); fx.normalize(); if (i === 1) fx.negate();
+    const fy = fs.userData.fd; let fx = yAx.clone().addScaledVector(fy, -yAx.dot(fy)); if (fx.lengthSq() < 1e-4) fx = new V3(1, 0, 0); fx.normalize(); // 左手も親指の側をラケットの先へ向ける（逆手には持たない）
     fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, fy, new V3().crossVectors(fx, fy))); }
   if (p.throwT !== undefined && p.throwT > 0.12) { // 振り下ろした手からラケットが離れ、地面にたたきつけられて曲がる
     if (!R.thr) { const fwd = new V3(0, 0, -sideSign(p.team)); R.thr = { a: R.racket.position.clone(), q: R.racket.quaternion.clone(), b: new V3(p.x + sideSign(p.team) * (p.lefty ? 1.0 : -1.0), 0.09, p.y).addScaledVector(fwd, 1.9) }; }
@@ -2863,12 +2863,12 @@ function viewerSetup(){
   cv.addEventListener('pointermove', e => {
     const q = pts.get(e.pointerId); if (!q) return;
     if (pts.size === 1) { vw.az -= (e.clientX - q.x) * 0.008; vw.el = Math.max(-0.1, Math.min(1.35, vw.el + (e.clientY - q.y) * 0.006)); }
-    else if (pts.size === 2) { const o = [...pts.entries()].find(([k]) => k !== e.pointerId)[1]; const d0 = Math.hypot(q.x - o.x, q.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y); if (d0 > 0) vw.dist = Math.max(2, Math.min(14, vw.dist * d0 / d1)); }
+    else if (pts.size === 2) { const o = [...pts.entries()].find(([k]) => k !== e.pointerId)[1]; const d0 = Math.hypot(q.x - o.x, q.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y); if (d0 > 0) vw.dist = Math.max(0.8, Math.min(14, vw.dist * d0 / d1)); }
     q.x = e.clientX; q.y = e.clientY;
   });
   const up = e => pts.delete(e.pointerId);
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { e.preventDefault(); vw.dist = Math.max(2, Math.min(14, vw.dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); vw.dist = Math.max(0.8, Math.min(14, vw.dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
   vwStart('ready');
   if (EDITOR) editorSetup();
   window.__vwReady = true;
@@ -2946,7 +2946,7 @@ function viewerUpdate(dt){
   if (!a.startsWith('run') && a !== 'side') { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
 }
 function viewerCamera(){
-  const p = human || { x: 0, y: HL - 2 }, cx = p.x, cz = p.y, cy = 1.0;
+  const p = human || { x: 0, y: HL - 2 }, cx = p.x, cz = p.y, cy = vw.ly ?? 1.0;
   camera.position.set(cx + Math.sin(vw.az) * Math.cos(vw.el) * vw.dist, cy + Math.sin(vw.el) * vw.dist, cz + Math.cos(vw.az) * Math.cos(vw.el) * vw.dist);
   camera.lookAt(cx, cy, cz);
 }
@@ -3012,6 +3012,7 @@ function editorSetup(){
   box.innerHTML = `<div class="vwHead"><b>ポーズを直す</b><a href="?viewer">← モーション確認へ</a></div>
     <div class="edBody">
       <select id="edSel">${opts}</select>
+      <div class="vwBtns"><span>見る所</span><button data-cam="4.2,1.0">全身</button><button data-cam="1.5,1.25">上半身</button><button data-cam="0.95,1.45">顔・頭</button><button data-cam="1.2,1.0">腕・手元</button><button data-cam="1.5,0.4">足元</button><button data-zm="0.8">＋寄る</button><button data-zm="1.25">－離れる</button></div>
       <div id="edSliders"></div>
       <label class="edChk"><input type="checkbox" id="edGrip"> 左手をラケットに添える（両手で持つ）</label>
       <div class="vwBtns"><button id="edReset">このポーズを元に戻す</button><button id="edResetAll">全部元に戻す</button></div>
@@ -3058,6 +3059,8 @@ function editorSetup(){
     try { await navigator.clipboard.writeText(txt); document.getElementById('edMsg').textContent = 'コピーしました'; }
     catch (e) { const t = document.getElementById('edOut'); t.select(); document.execCommand('copy'); document.getElementById('edMsg').textContent = 'コピーしました'; }
   };
+  box.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { const [d, y] = b.dataset.cam.split(',').map(Number); vw.dist = d; vw.ly = y; });
+  box.querySelectorAll('[data-zm]').forEach(b => b.onclick = () => { vw.dist = Math.max(0.8, Math.min(14, vw.dist * +b.dataset.zm)); });
   let espSeg = 0.6;
   const stopPlay = () => { edPlay = null; human.sm = null; document.getElementById('edPlayBtn').textContent = '▶ 流れを再生'; document.getElementById('edPlayNow').textContent = ''; };
   document.getElementById('edPlayBtn').onclick = () => {
