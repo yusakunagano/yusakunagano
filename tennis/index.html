@@ -2567,11 +2567,11 @@ function updateRig(R){
     handsW.push(H);
   });
   if (handsW[1]) p.lhW = [handsW[1].x, handsW[1].z, handsW[1].y]; // 左手の位置（ボールつきでボールを手の真下に置く）
-  // ラケット（手首から先）：向きは前腕から決まる。手首を上下に曲げる（wf）・手首を回す（wr）で変える
+  // ラケット（手首から先）：向きは前腕から決まる。手首を手のひら⇔手の甲側に曲げる（wf）・手首を回す（wr）で変える
   const Hp = handsW[0].clone(), Cp = new V3();
   const fdR = (R.fists[0].userData.fd || new V3(0, 1, 0)).clone().normalize();
   let upR = new V3(0, 1, 0).addScaledVector(fdR, -fdR.y); if (upR.lengthSq() < 1e-3) { const fw0 = new V3(0, 0, fz); upR = fw0.addScaledVector(fdR, -fdR.dot(fw0)); } upR.normalize();
-  const wAng = 1.15 + (pose.wf || 0); // 前腕からラケットまでの角度（＋で手首を上げてラケットの先を起こす）
+  const wAng = 1.15; // 前腕からラケットまでの角度（親指側）。手首の上下（wf）は後で手のひら⇔手の甲の向きに曲げる
   const yAx = fdR.clone().multiplyScalar(Math.cos(wAng)).addScaledVector(upR, Math.sin(wAng)).normalize();
   let hint = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint)) > 0.9) hint = new V3(0, 1, 0);
   const fa0 = R.fists[0].userData.fd || yAx, wrQ = new THREE.Quaternion().setFromAxisAngle(fa0, hand * (pose.wr || 0)), yAx0 = yAx.clone(); yAx.applyQuaternion(wrQ); hint.applyQuaternion(wrQ); // 手首を回す：前腕を軸に手のひらを上向き⇔下向きへ。ラケットも一緒に回る
@@ -2583,6 +2583,10 @@ function updateRig(R){
     const gp = f0.clone().addScaledVector(yAx0, -f0.dot(yAx0)); if (gp.lengthSq() > 1e-4) gy.lerp(gp.normalize(), 0.25).normalize(); // 手首が無理に曲がらないよう少しだけ前腕へ寄せる
     gy.applyQuaternion(wrQ); // 手首を回した分だけ手も回す（一周しても途中で裏返らない）
     const gz = new V3().crossVectors(yAx, gy);
+    if (pose.wf) { // 手首の上下：親指以外の指が曲がる向き（手のひら側⇔手の甲側）に、手とラケットをいっしょに曲げる
+      const fax = new V3().crossVectors(f0, gz); if (fax.lengthSq() > 1e-6) { fax.normalize(); const qf = new THREE.Quaternion().setFromAxisAngle(fax, -pose.wf);
+        yAx.applyQuaternion(qf); gy.applyQuaternion(qf); gz.applyQuaternion(qf); xAx.applyQuaternion(qf); zAx.applyQuaternion(qf);
+        R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx)); } }
     R.fists[0].userData.basis = [yAx.clone(), gy, gz]; // 親指の側にラケットの先が来る
     const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, 0.012); // 右手にするため手を鏡写しにしている（親指が柄の左側へ回る）
     Cp.copy(loopC).addScaledVector(yAx, 0.48); Hp.copy(loopC).addScaledVector(yAx, -0.04); } // 全長およそ68cm（グリップエンドは小指のすぐ下）
@@ -2990,7 +2994,7 @@ let edPose = null, edKey = 'READY';
 const ED_SLIDERS = [ // 並び：右手 → 左手 → 右足 → 左足 → 体（6番目はまとまりの見出し）
   ['h', 0, '右手：左右（＋が右）', -1, 1, '右手・ラケット'], ['h', 1, '右手：前後（＋が前）', -1, 1, '右手・ラケット'], ['h', 2, '右手：高さ', 0.2, 2.5, '右手・ラケット'],
   ['eu', -1, '右ひじを上げる', 0, 1, '右手・ラケット'], ['er', -1, '右ひじを伸ばす（＋）／たたむ（−）', -1, 1, '右手・ラケット'], ['wr', -1, '右手首を回す（手のひら上⇔下、一周できる）', -3.14, 3.14, '右手・ラケット'],
-  ['wf', -1, '右手首を上下に曲げる（＋で上げる＝ラケットの先が起きる）', -1.5, 1.5, '右手・ラケット'],
+  ['wf', -1, '右手首を上下に曲げる（指を曲げる向き：手のひら側⇔手の甲側）', -1.5, 1.5, '右手・ラケット'],
   ['l', 0, '左手：左右', -1, 1, '左手'], ['l', 1, '左手：前後', -1, 1, '左手'], ['l', 2, '左手：高さ', 0.2, 2.5, '左手'], ['wl', -1, '左手首を回す（手のひら上⇔下、一周できる）', -3.14, 3.14, '左手'], ['el', -1, '左ひじを伸ばす（＋）／たたむ（−）', -1, 1, '左手'],
   ['sr', -1, '右足の前後', -0.6, 0.6, '右足'], ['kr', -1, '右足を上げる', 0, 0.7, '右足'],
   ['sl', -1, '左足の前後', -0.6, 0.6, '左足'], ['kl', -1, '左足を上げる', 0, 0.7, '左足'],
