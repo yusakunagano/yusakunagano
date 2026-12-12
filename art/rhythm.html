@@ -75,7 +75,7 @@ const pals=[[330,50,190,270,120],[280,170,20,90,220],[0,210,60,300,140],[300,120
 const swim=new Set(['fish','bird','butterfly','whale']);const hop=new Set(['cat','rabbit','giraffe','elephant']);
 const topK=new Set(['fish','bird','petal','butterfly','jelly','cat','rabbit','whale','giraffe','elephant']);const crit=['fish','bird','bird','bird','butterfly','jelly','petal','cat','rabbit','whale','whale','giraffe','giraffe','elephant','elephant'];kinds.push('cat','rabbit','whale','giraffe','elephant','bird');
 // chaotic size mix: whales are huge, giraffes/elephants big, everything else tiny-to-large
-function sizeFor(k){if(k==='whale')return rnd(130,240);const u=Math.random(),b=(k==='giraffe'||k==='elephant')?1.4:k==='bird'?1.7:1;return b*(u<.3?rnd(14,28):u<.8?rnd(30,60):rnd(80,130))}
+function sizeFor(k){if(k==='whale')return rnd(130,240);const u=Math.random(),b=k==='bird'?1.7:1;if(k==='giraffe'||k==='elephant')return rnd(70,160);return b*(u<.3?rnd(14,28):u<.8?rnd(30,60):rnd(80,130))}
 kinds.push('butterfly','butterfly','jelly','jelly');
 let items=[],bursts=[],trail=[];
 function pick(){const p=pals[palI];return(p[Math.random()*p.length|0]+rnd(-15,15)+360)%360}
@@ -185,14 +185,57 @@ function drawCreatures(){x.globalCompositeOperation='source-over';
  for(const ob of items){if(!topK.has(ob.k))continue;const s=1+bass*.45,al=Math.min(1,ob.life*2);
   x.save();x.translate(ob.x,ob.y);if(hop.has(ob.k)){x.translate(0,-Math.abs(Math.sin(t*(ob.k==='rabbit'?7:4)+ob.ph))*ob.r*(ob.k==='rabbit'?.9:.25));if(ob.vx<0)x.scale(-1,1)}x.rotate(hop.has(ob.k)?0:swim.has(ob.k)?Math.atan2(ob.vy,ob.vx):ob.k==='jelly'?0:ob.rot);if(ob.k==='petal')x.scale(Math.cos(t*3+ob.ph),1);
   const h=(ob.h+t*40)%360;x.shadowColor=`hsla(${h},100%,60%,${al})`;x.shadowBlur=18+bass*30;
-  shape(x,ob,s);const g=x.createLinearGradient(-ob.r,-ob.r,ob.r,ob.r);g.addColorStop(0,`hsla(${h},100%,62%,${al})`);g.addColorStop(1,`hsla(${(h+70)%360},100%,58%,${al})`);
-  x.fillStyle=g;x.globalAlpha=ob.k==='jelly'?.75:1;x.fill();x.shadowBlur=0;x.globalAlpha=1;if(CREATURE_OUTLINE){x.strokeStyle=`rgba(255,255,255,${al*.85})`;x.lineWidth=1.6;x.stroke()}
-  if(ob.k==='giraffe'||ob.k==='elephant'){x.fillStyle=`rgba(10,8,20,${al})`;x.beginPath();x.arc(ob.r*s*(ob.k==='giraffe'?.65:.6),-ob.r*s*(ob.k==='giraffe'?1.08:.22),ob.r*s*.05,0,7);x.fill()}
-  if(ob.k==='cat'||ob.k==='rabbit'){x.fillStyle=`rgba(10,8,20,${al})`;x.beginPath();x.arc(ob.r*s*(ob.k==='cat'?.42:.45),-ob.r*s*(ob.k==='cat'?.32:.24),ob.r*s*.07,0,7);x.fill()}
-  if(ob.k==='whale'){const R=ob.r*s;x.fillStyle=`rgba(10,8,20,${al})`;x.beginPath();x.arc(R*.62,R*.02,R*.045,0,7);x.fill();
+  const big=ob.k==='whale'||ob.r>100?.55:1;const g=x.createLinearGradient(-ob.r,-ob.r,ob.r,ob.r);g.addColorStop(0,`hsla(${h},100%,62%,${al})`);g.addColorStop(1,`hsla(${(h+70)%360},100%,58%,${al})`);
+  x.globalAlpha=(ob.k==='jelly'?.75:1)*big;
+  if(ob.k==='giraffe'||ob.k==='elephant'){drawBeast(ob,ob.r*s,g,h,al);x.shadowBlur=0;x.globalAlpha=1;x.restore();continue}
+  shape(x,ob,s);x.fillStyle=g;x.fill();x.shadowBlur=0;x.globalAlpha=1;if(CREATURE_OUTLINE){x.strokeStyle=`rgba(255,255,255,${al*.85})`;x.lineWidth=1.6;x.stroke()}
+  x.globalAlpha=big;if(ob.k==='cat'||ob.k==='rabbit')eye(ob.r*s*(ob.k==='cat'?.42:.45),-ob.r*s*(ob.k==='cat'?.32:.24),ob.r*s*.09,h,al);
+  if(ob.k==='whale'){const R=ob.r*s;eye(R*.62,R*.02,R*.05,h,al);
    x.strokeStyle=`rgba(255,255,255,${al*.35})`;x.lineWidth=Math.max(1,R*.012);x.beginPath();for(let k=0;k<5;k++){const yy=R*(.12+k*.04);x.moveTo(R*.85-k*R*.02,yy);x.quadraticCurveTo(R*.4,yy+R*.06,-R*.05,yy+R*.02)}x.stroke()}
-  if(ob.k==='fish'||ob.k==='bird'){x.fillStyle=`rgba(10,8,20,${al})`;x.beginPath();x.arc(ob.r*s*(ob.k==='fish'?.55:.38),-ob.r*s*.08,ob.r*s*.08,0,7);x.fill()}
-  x.restore()}}
+  if(ob.k==='fish'||ob.k==='bird')eye(ob.r*s*(ob.k==='fish'?.55:.38),-ob.r*s*.08,ob.r*s*.09,h,al);
+  x.globalAlpha=1;x.restore()}}
+
+// detailed giraffe / elephant, drawn part by part so overlapping parts never punch holes
+function eye(px,py,rr,h,al){x.fillStyle=`rgba(255,255,255,${al*.95})`;x.beginPath();x.arc(px,py,rr,0,7);x.fill();
+ x.fillStyle=`hsla(${(h+180)%360},90%,45%,${al})`;x.beginPath();x.arc(px+rr*.25,py,rr*.55,0,7);x.fill();
+ x.fillStyle=`rgba(255,255,255,${al})`;x.beginPath();x.arc(px+rr*.05,py-rr*.3,rr*.22,0,7);x.fill()}
+function drawBeast(ob,R,fill,h,al){const u=R,P=(f,st)=>{x.beginPath();f();x.fillStyle=st||fill;x.fill()};
+ const M=(a,b)=>x.moveTo(a*u,b*u),L=(a,b)=>x.lineTo(a*u,b*u),C=(a,b,c,d,e,f)=>x.bezierCurveTo(a*u,b*u,c*u,d*u,e*u,f*u),Q=(a,b,c,d)=>x.quadraticCurveTo(a*u,b*u,c*u,d*u);
+ const dark=`hsla(${(h+30)%360},85%,32%,${al*.55})`,light=`hsla(${(h+40)%360},100%,82%,${al*.9})`;
+ const leg=(lx,top,len,w0,w1,st,hoof)=>P(()=>{M(lx-w0,top);Q(lx-w0*.9+st*.5,top+len*.55,lx-w1+st,top+len);L(lx+w1+st,top+len);Q(lx+w0*.9+st*.5,top+len*.55,lx+w0,top)});
+ if(ob.k==='giraffe'){const st=Math.sin(t*4+ob.ph)*.12;
+  for(const[lx,o2]of[[.3,-st],[-.42,st]])leg(lx,.15,.85,.06,.035,o2);
+  P(()=>{M(-.5,-.04);Q(-.66,.15,-.6,.36);L(-.57,.36);Q(-.62,.15,-.47,0)});P(()=>{x.ellipse(-.59*u,.4*u,.03*u,.07*u,0,0,7)},dark);
+  P(()=>{M(.38,-.12);C(.3,-.34,-.2,-.24,-.5,-.08);C(-.62,0,-.56,.22,-.4,.25);C(-.1,.3,.25,.3,.4,.18);C(.5,.08,.48,-.05,.38,-.12)});
+  P(()=>{M(.2,-.16);C(.3,-.6,.42,-.95,.5,-1.12);L(.64,-1.08);C(.58,-.85,.52,-.5,.47,-.04)});
+  P(()=>{M(.5,-1.15);C(.58,-1.27,.76,-1.2,.92,-1.07);C(.98,-1.0,.92,-.94,.83,-.96);C(.7,-.97,.58,-1.0,.5,-1.04)});
+  P(()=>{x.ellipse(.49*u,-1.17*u,.08*u,.028*u,-.6,0,7)});
+  for(const ox of[.56,.64]){P(()=>{M(ox-.012,-1.2);L(ox-.02,-1.32);L(ox+.012,-1.32);L(ox+.014,-1.2)});P(()=>{x.arc(ox*u,-1.335*u,.028*u,0,7)},dark)}
+  x.save();x.beginPath();M(.38,-.12);C(.3,-.34,-.2,-.24,-.5,-.08);C(-.62,0,-.56,.22,-.4,.25);C(-.1,.3,.25,.3,.4,.18);C(.5,.08,.48,-.05,.38,-.12);
+  M(.2,-.16);C(.3,-.6,.42,-.95,.5,-1.12);L(.64,-1.08);C(.58,-.85,.52,-.5,.47,-.04);x.clip();x.fillStyle=dark;
+  let sd=Math.floor(ob.ph*1000);const rr=()=>((sd=(sd*9301+49297)%233280)/233280);
+  for(let i=0;i<26;i++){const a=rr(),b=rr();const px=i<15?-.5+a*.9:.3+b*.3,py=i<15?-.25+b*.5:-1.05+a*1.0;x.beginPath();x.ellipse(px*u,py*u,(.04+rr()*.04)*u,(.03+rr()*.03)*u,rr()*3,0,7);x.fill()}
+  x.restore();
+  x.strokeStyle=dark;x.lineWidth=.035*u;x.lineCap='round';x.beginPath();M(.24,-.22);C(.32,-.6,.42,-.92,.5,-1.1);x.stroke();
+  for(const[lx,o2]of[[.2,st],[-.32,-st]])leg(lx,.15,.85,.065,.038,o2);
+  for(const[lx,o2]of[[.3,-st],[-.42,st],[.2,st],[-.32,-st]])P(()=>{x.rect((lx+o2-.042)*u,.97*u,.084*u,.05*u)},dark);
+  P(()=>{x.ellipse(.9*u,-1.03*u,.02*u,.012*u,0,0,7)},dark);
+  eye(.72*u,-1.11*u,.035*u,h,al)}
+ else{const st=Math.sin(t*3+ob.ph)*.07,sw=Math.sin(t*2.2+ob.ph)*.1,fl=1+Math.sin(t*5+ob.ph)*.08;
+  for(const[lx,o2]of[[.18,-st],[-.42,st]])leg(lx,.1,.62,.11,.1,o2);
+  P(()=>{M(-.66,-.12);Q(-.8,.05,-.76,.3);L(-.73,.3);Q(-.76,.05,-.63,-.08)});P(()=>{x.ellipse(-.745*u,.34*u,.03*u,.06*u,0,0,7)},dark);
+  P(()=>{M(.35,-.38);C(.1,-.58,-.42,-.52,-.62,-.26);C(-.75,-.05,-.68,.25,-.5,.3);L(.35,.3);C(.52,.15,.54,-.22,.35,-.38)});
+  P(()=>{M(.72,-.1);Q(.98+sw*.5,.12,.96+sw,.5);Q(.97+sw,.6,1.04+sw,.6);L(1.05+sw,.55);Q(1.0+sw,.55,1.02+sw,.48);Q(1.0+sw*.5,.05,.78,-.25)});
+  P(()=>{M(.3,-.48);C(.52,-.66,.82,-.52,.85,-.22);C(.87,0,.8,.12,.7,.16);C(.55,.22,.36,.1,.3,-.05)});
+  P(()=>{M(.72,.1);Q(.86,.25,1.0,.2);L(.98,.15);Q(.86,.18,.75,.04)},light);
+  x.save();x.translate(.5*u,-.32*u);x.scale(fl,1);x.translate(-.5*u,.32*u);
+  P(()=>{M(.5,-.42);C(.22,-.5,.1,-.05,.24,.18);C(.34,.3,.52,.14,.54,-.12)},`hsla(${(h+70)%360},100%,66%,${al})`);
+  x.strokeStyle=dark;x.lineWidth=.02*u;x.beginPath();M(.45,-.32);C(.28,-.3,.22,-.02,.3,.1);x.stroke();x.restore();
+  x.strokeStyle=dark;x.lineWidth=.015*u;x.beginPath();for(let k=0;k<4;k++){M(.86+sw*.3,.05+k*.1);L(.94+sw*.6,.04+k*.11)}x.stroke();
+  for(const[lx,o2]of[[.02,st],[-.25,-st]])leg(lx,.1,.62,.115,.105,o2);
+  for(const[lx,o2]of[[.18,-st],[-.42,st],[.02,st],[-.25,-st]])for(const d of[-.06,0,.06])P(()=>{x.arc((lx+o2+d)*u,.71*u,.025*u,Math.PI,0)},light);
+  eye(.66*u,-.24*u,.04*u,h,al)}
+}
 // moving aurora background: drifting colour blobs + slow rotating stripes, all pulsing with the bass
 function drawBg(){const p=pals[palI];x.fillStyle=`hsl(${(p[0]+t*20)%360},70%,${8+bass*8}%)`;x.fillRect(0,0,W,H);
  x.globalCompositeOperation='lighter';const M=Math.max(W,H);
