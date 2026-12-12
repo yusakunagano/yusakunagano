@@ -203,42 +203,56 @@ function drawCreatures(){x.globalCompositeOperation='source-over';
 // detailed giraffe / elephant, drawn part by part so overlapping parts never punch holes
 let X=null;const lay=document.createElement('canvas'),lx=lay.getContext('2d');
 function eye(px,py,rr,h,al){X.fillStyle=`hsla(${h},90%,30%,${al})`;X.beginPath();X.arc(px,py,rr*.8,0,7);X.fill()}
-function drawBeast(ob,R,fill,h,al){const u=R,P=(f,st)=>{X.beginPath();f();X.fillStyle=st||fill;X.fill()};
- const M=(a,b)=>X.moveTo(a*u,b*u),L=(a,b)=>X.lineTo(a*u,b*u),C=(a,b,c,d,e,f)=>X.bezierCurveTo(a*u,b*u,c*u,d*u,e*u,f*u),Q=(a,b,c,d)=>X.quadraticCurveTo(a*u,b*u,c*u,d*u);
- const dark=`hsla(${(h+30)%360},85%,32%,${al*.55})`,light=`hsla(${(h+40)%360},100%,82%,${al*.9})`;
- const leg=(lx,top,len,w0,w1,st,hoof)=>P(()=>{M(lx-w0,top);Q(lx-w0*.9+st*.5,top+len*.55,lx-w1+st,top+len);L(lx+w1+st,top+len);Q(lx+w0*.9+st*.5,top+len*.55,lx+w0,top)});
- if(ob.k==='giraffe'){const st=Math.sin(t*4+ob.ph)*.12;
-  for(const[lx,o2]of[[.3,-st],[-.42,st]])leg(lx,.15,.85,.06,.035,o2);
-  P(()=>{M(-.5,-.04);Q(-.66,.15,-.6,.36);L(-.57,.36);Q(-.62,.15,-.47,0)});P(()=>{X.ellipse(-.59*u,.4*u,.03*u,.07*u,0,0,7)},dark);
-  P(()=>{M(.38,-.12);C(.3,-.34,-.2,-.24,-.5,-.08);C(-.62,0,-.56,.22,-.4,.25);C(-.1,.3,.25,.3,.4,.18);C(.5,.08,.48,-.05,.38,-.12)});
-  P(()=>{M(.2,-.16);C(.3,-.6,.42,-.95,.5,-1.12);L(.64,-1.08);C(.58,-.85,.52,-.5,.47,-.04)});
-  P(()=>{M(.5,-1.15);C(.58,-1.27,.76,-1.2,.92,-1.07);C(.98,-1.0,.92,-.94,.83,-.96);C(.7,-.97,.58,-1.0,.5,-1.04)});
-  P(()=>{X.ellipse(.49*u,-1.17*u,.08*u,.028*u,-.6,0,7)});
-  for(const ox of[.56,.64]){P(()=>{M(ox-.012,-1.2);L(ox-.02,-1.32);L(ox+.012,-1.32);L(ox+.014,-1.2)});P(()=>{X.arc(ox*u,-1.335*u,.028*u,0,7)},dark)}
-  X.save();X.beginPath();M(.38,-.12);C(.3,-.34,-.2,-.24,-.5,-.08);C(-.62,0,-.56,.22,-.4,.25);C(-.1,.3,.25,.3,.4,.18);C(.5,.08,.48,-.05,.38,-.12);
-  M(.2,-.16);C(.3,-.6,.42,-.95,.5,-1.12);L(.64,-1.08);C(.58,-.85,.52,-.5,.47,-.04);X.clip();X.fillStyle=dark;
-  let sd=Math.floor(ob.ph*1000);const rr=()=>((sd=(sd*9301+49297)%233280)/233280);
-  for(let i=0;i<26;i++){const a=rr(),b=rr();const px=i<15?-.5+a*.9:.3+b*.3,py=i<15?-.25+b*.5:-1.05+a*1.0;X.beginPath();X.ellipse(px*u,py*u,(.04+rr()*.04)*u,(.03+rr()*.03)*u,rr()*3,0,7);X.fill()}
-  X.restore();
-  X.strokeStyle=dark;X.lineWidth=.035*u;X.lineCap='round';X.beginPath();M(.24,-.22);C(.32,-.6,.42,-.92,.5,-1.1);X.stroke();
-  for(const[lx,o2]of[[.2,st],[-.32,-st]])leg(lx,.15,.85,.065,.038,o2);
-  for(const[lx,o2]of[[.3,-st],[-.42,st],[.2,st],[-.32,-st]])P(()=>{X.rect((lx+o2-.042)*u,.97*u,.084*u,.05*u)},dark);
-  P(()=>{X.ellipse(.9*u,-1.03*u,.02*u,.012*u,0,0,7)},dark);
-  eye(.72*u,-1.11*u,.035*u,h,al)}
- else{const st=Math.sin(t*3+ob.ph)*.07,sw=Math.sin(t*2.2+ob.ph)*.1,fl=1+Math.sin(t*5+ob.ph)*.08;
-  for(const[lx,o2]of[[.18,-st],[-.42,st]])leg(lx,.1,.62,.11,.1,o2);
-  P(()=>{M(-.66,-.12);Q(-.8,.05,-.76,.3);L(-.73,.3);Q(-.76,.05,-.63,-.08)});P(()=>{X.ellipse(-.745*u,.34*u,.03*u,.06*u,0,0,7)},dark);
-  P(()=>{M(.35,-.38);C(.1,-.58,-.42,-.52,-.62,-.26);C(-.75,-.05,-.68,.25,-.5,.3);L(.35,.3);C(.52,.15,.54,-.22,.35,-.38)});
-  P(()=>{M(.72,-.1);Q(.98+sw*.5,.12,.96+sw,.5);Q(.97+sw,.6,1.04+sw,.6);L(1.05+sw,.55);Q(1.0+sw,.55,1.02+sw,.48);Q(1.0+sw*.5,.05,.78,-.25)});
-  P(()=>{M(.3,-.48);C(.52,-.66,.82,-.52,.85,-.22);C(.87,0,.8,.12,.7,.16);C(.55,.22,.36,.1,.3,-.05)});
-  P(()=>{M(.72,.1);Q(.86,.25,1.0,.2);L(.98,.15);Q(.86,.18,.75,.04)},light);
-  X.save();X.translate(.5*u,-.32*u);X.scale(fl,1);X.translate(-.5*u,.32*u);
-  P(()=>{M(.5,-.42);C(.22,-.5,.1,-.05,.24,.18);C(.34,.3,.52,.14,.54,-.12)},`hsla(${(h+70)%360},100%,66%,${al})`);
-  X.strokeStyle=dark;X.lineWidth=.02*u;X.beginPath();M(.45,-.32);C(.28,-.3,.22,-.02,.3,.1);X.stroke();X.restore();
-  X.strokeStyle=dark;X.lineWidth=.015*u;X.beginPath();for(let k=0;k<4;k++){M(.86+sw*.3,.05+k*.1);L(.94+sw*.6,.04+k*.11)}X.stroke();
-  for(const[lx,o2]of[[.02,st],[-.25,-st]])leg(lx,.1,.62,.115,.105,o2);
-  for(const[lx,o2]of[[.18,-st],[-.42,st],[.02,st],[-.25,-st]])for(const d of[-.06,0,.06])P(()=>{X.arc((lx+o2+d)*u,.71*u,.025*u,Math.PI,0)},light);
-  eye(.66*u,-.24*u,.04*u,h,al)}
+function drawBeast(ob,R,fill,h,al){const u=R,C=X;
+ const M=(a,b)=>C.moveTo(a*u,b*u),L=(a,b)=>C.lineTo(a*u,b*u),B=(a,b,c,d,e,f)=>C.bezierCurveTo(a*u,b*u,c*u,d*u,e*u,f*u),Q=(a,b,c,d)=>C.quadraticCurveTo(a*u,b*u,c*u,d*u);
+ const P=(f,st)=>{C.beginPath();f();C.closePath();C.fillStyle=st||fill;C.fill()};
+ const S=(f,st,w)=>{C.beginPath();f();C.strokeStyle=st;C.lineWidth=Math.max(.8,w*u);C.lineCap='round';C.lineJoin='round';C.stroke()};
+ const clip=(f,g)=>{C.save();C.beginPath();f();C.closePath();C.clip();g();C.restore()};
+ const dark=`hsla(${(h+20)%360},85%,30%,${al*.5})`,deep=`hsla(${h},90%,28%,${al})`,light=`hsla(${(h+40)%360},100%,86%,${al*.85})`,
+  far=`hsla(${(h+15)%360},85%,42%,${al})`,white=`rgba(255,250,240,${al*.95})`;
+ if(ob.k==='giraffe'){const st=Math.sin(t*3.2+ob.ph)*.1,nk=Math.sin(t*1.6+ob.ph)*.03;
+  const legF=(lx,o,c)=>{P(()=>{M(lx-.065,.04);Q(lx-.05,.3,lx-.04+o*.5,.52);Q(lx-.052+o*.55,.57,lx-.034+o,.63);L(lx-.028+o,.92);L(lx+.036+o,.92);L(lx+.034+o,.63);Q(lx+.05+o*.55,.56,lx+.036+o*.5,.5);Q(lx+.05,.28,lx+.065,.04)},c);
+   P(()=>{M(lx-.034+o,.92);L(lx+.042+o,.92);L(lx+.05+o,.99);L(lx-.04+o,.99)},deep)};
+  const legH=(lx,o,c)=>{P(()=>{M(lx-.1,-.02);B(lx-.16,.2,lx-.12+o*.4,.42,lx-.07+o*.6,.52);L(lx-.035+o,.92);L(lx+.03+o,.92);L(lx+.03+o*.6,.6);B(lx+.03+o*.3,.45,lx+.1,.25,lx+.1,-.02)},c);
+   P(()=>{M(lx-.035+o,.92);L(lx+.036+o,.92);L(lx+.044+o,.99);L(lx-.045+o,.99)},deep)};
+  legF(.22,st,far);legH(-.36,-st,far);
+  P(()=>{M(-.52,-.06);B(-.6,.08,-.62,.25,-.6,.42);L(-.585,.42);B(-.59,.25,-.57,.1,-.49,-.02)});P(()=>{M(-.62,.4);B(-.64,.48,-.6,.56,-.59,.6);B(-.56,.54,-.56,.46,-.575,.4)},deep);
+  const body=()=>{M(.52+nk,-1.14);B(.44+nk,-.9,.32,-.5,.16,-.27);B(-.02,-.22,-.3,-.15,-.46,-.1);B(-.57,-.06,-.6,.08,-.52,.2);B(-.4,.25,-.2,.21,0,.22);B(.16,.23,.28,.17,.32,0);B(.38,-.32,.48+nk,-.72,.54+nk,-1.0)};
+  P(body);
+  legF(.12,-st);legH(-.46,st);
+  const head=()=>{M(.5+nk,-1.12);B(.52+nk,-1.24,.66+nk,-1.26,.78+nk,-1.18);B(.88+nk,-1.12,.96+nk,-1.07,.96+nk,-1.01);B(.96+nk,-.96,.9+nk,-.94,.83+nk,-.95);B(.73+nk,-.96,.62+nk,-.99,.54+nk,-1.0)};
+  for(const ox of[.58,.65])P(()=>{M(ox-.014+nk,-1.2);L(ox-.02+nk,-1.33);L(ox+.016+nk,-1.33);L(ox+.014+nk,-1.2)},far);
+  P(head);
+  clip(()=>{body();head()},()=>{C.fillStyle=`hsla(${(h+25)%360},80%,36%,${al*.6})`;let sd=7;const rn=()=>((sd=(sd*9301+49297)%233280)/233280);
+   for(let gx=-.6;gx<.7;gx+=.11)for(let gy=-1.2;gy<.3;gy+=.11){const cx=gx+rn()*.04,cy=gy+rn()*.04,n=6;C.beginPath();
+    for(let i=0;i<n;i++){const a=i/n*6.283+rn()*.4,rr=.038+rn()*.014;const px=cx+Math.cos(a)*rr,py=cy+Math.sin(a)*rr;i?L(px,py):M(px,py)}C.closePath();C.fill()}
+   {const gr=C.createLinearGradient(0,.04*u,0,.24*u);gr.addColorStop(0,`hsla(${(h+40)%360},100%,86%,0)`);gr.addColorStop(1,light);C.fillStyle=gr;C.fillRect(-.7*u,0,1.4*u,.4*u)}C.globalAlpha*=.6;P(()=>{C.ellipse((.9+nk)*u,-1.0*u,.07*u,.05*u,0,0,7)},light)});
+  for(const ox of[.58,.65])P(()=>{C.arc((ox-.002+nk)*u,-1.34*u,.026*u,0,7)},deep);
+  P(()=>{M(.55+nk,-1.16);Q(.45+nk,-1.26,.38+nk,-1.24);Q(.44+nk,-1.15,.56+nk,-1.11)},far);
+  S(()=>{M(.5+nk,-1.1);B(.43+nk,-.88,.32,-.52,.17,-.3)},deep,.03);
+  S(()=>{M(.94+nk,-.99);Q(.9+nk,-.965,.86+nk,-.97)},dark,.012);P(()=>{C.ellipse((.93+nk)*u,-1.04*u,.012*u,.008*u,.3,0,7)},deep);
+  C.fillStyle=deep;C.beginPath();C.ellipse((.73+nk)*u,-1.135*u,.026*u,.032*u,0,0,7);C.fill();S(()=>{M(.7+nk,-1.17);Q(.73+nk,-1.18,.765+nk,-1.165)},deep,.012)}
+ else{const st=Math.sin(t*2.6+ob.ph)*.06,sw=Math.sin(t*2+ob.ph)*.1,fl=1+Math.sin(t*4+ob.ph)*.07;
+  const leg=(lx,o,c)=>{P(()=>{M(lx-.115,.05);B(lx-.12,.25,lx-.1+o*.4,.4,lx-.105+o*.7,.55);B(lx-.115+o,.64,lx-.13+o,.7,lx-.125+o,.72);L(lx+.125+o,.72);B(lx+.13+o,.7,lx+.115+o,.64,lx+.105+o*.7,.55);B(lx+.1+o*.4,.4,lx+.12,.25,lx+.115,.05)},c);
+   for(const d of[-.07,0,.07])P(()=>{C.ellipse((lx+o+d)*u,.715*u,.028*u,.018*u,0,Math.PI,0)},light);
+   S(()=>{M(lx-.08+o*.6,.5);Q(lx+o*.6,.52,lx+.08+o*.6,.5);M(lx-.07+o*.7,.58);Q(lx+o*.7,.6,lx+.07+o*.7,.58)},dark,.012)};
+  leg(.24,-st,far);leg(-.42,st,far);
+  P(()=>{M(-.66,-.18);B(-.74,-.05,-.76,.12,-.74,.3);L(-.72,.3);B(-.73,.12,-.71,-.04,-.63,-.15)});P(()=>{M(-.75,.28);B(-.77,.36,-.73,.42,-.72,.44);B(-.7,.4,-.7,.33,-.72,.28)},deep);
+  const body=()=>{M(-.1,-.5);B(-.4,-.52,-.62,-.4,-.68,-.15);B(-.72,.05,-.66,.22,-.58,.3);B(-.3,.37,.05,.37,.3,.3);B(.42,.26,.5,.18,.56,.1);B(.62,.13,.7,.14,.74,.1);
+   B(.8,.2,.84+sw*.5,.4,.86+sw,.58);B(.87+sw,.65,.95+sw,.67,.98+sw,.6);B(.99+sw,.57,.97+sw,.55,.95+sw,.57);B(.94+sw,.4,.91+sw*.5,.12,.88,-.05);B(.86,-.3,.78,-.52,.58,-.57);B(.4,-.61,.2,-.53,-.1,-.5)};
+  P(body);
+  clip(body,()=>{{const gr=C.createLinearGradient(0,-.05*u,0,.36*u);gr.addColorStop(0,`hsla(${(h+20)%360},85%,30%,0)`);gr.addColorStop(1,`hsla(${(h+20)%360},85%,30%,${al*.35})`);C.fillStyle=gr;C.fillRect(-.8*u,-.05*u,1.5*u,.45*u)}
+   S(()=>{for(let i=0;i<9;i++){const yy=.08+i*.055,xx=.88+sw*(.3+i*.08);M(xx-.05,yy);Q(xx,yy+.015,xx+.06,yy-.01)}},dark,.012);
+   S(()=>{M(-.55,-.2);Q(-.5,.0,-.55,.2);M(-.45,-.3);Q(-.38,-.05,-.42,.15)},dark,.012)});
+  leg(.08,st);leg(-.28,-st);
+  P(()=>{M(.71,.08);B(.77,.21,.88,.27,1.02,.22);B(.98,.18,.87,.17,.77,.03)},white);
+  C.save();C.translate(.48*u,-.2*u);C.scale(fl,1);C.translate(-.48*u,.2*u);
+  const ear=()=>{M(.52,-.47);B(.3,-.6,.08,-.42,.1,-.12);B(.1,.12,.2,.3,.32,.33);B(.4,.32,.44,.2,.46,.08);B(.5,-.05,.54,-.25,.52,-.47)};
+  P(ear,`hsla(${(h+10)%360},95%,${55}%,${al})`);clip(ear,()=>{P(()=>{M(.48,-.4);B(.3,-.48,.15,-.35,.17,-.12);B(.18,.08,.26,.22,.33,.24);B(.4,.2,.42,.05,.45,-.05)},`hsla(${(h+340)%360},100%,78%,${al*.55})`)});
+  S(ear,dark,.018);S(()=>{M(.45,-.3);B(.3,-.3,.22,-.1,.28,.1)},dark,.012);C.restore();
+  S(()=>{M(.82,-.42);Q(.78,-.3,.72,-.28)},dark,.012);
+  C.fillStyle=deep;C.beginPath();C.ellipse(.7*u,-.22*u,.028*u,.022*u,0,0,7);C.fill();S(()=>{M(.665,-.255);Q(.7,-.27,.735,-.245)},deep,.014);
+  S(()=>{M(.62,.12);Q(.67,.15,.71,.12)},dark,.012)}
 }
 // carefully drawn creatures, unit coords (body roughly -1..1 along x, facing +x), drawn part by part on X
 const CRIT=new Set(['fish','shark','clown','angel','puffer','manta','bird','butterfly','jelly','cat','rabbit']);
