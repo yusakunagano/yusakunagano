@@ -255,7 +255,7 @@ function drawBeast(ob,R,fill,h,al){const u=R,C=X;
   S(()=>{M(.62,.12);Q(.67,.15,.71,.12)},dark,.012)}
 }
 // carefully drawn creatures, unit coords (body roughly -1..1 along x, facing +x), drawn part by part on X
-const CRIT=new Set(['fish','shark','clown','angel','puffer','manta','bird','butterfly','jelly','cat','rabbit']);
+const CRIT=new Set(['whale','fish','shark','clown','angel','puffer','manta','bird','butterfly','jelly','cat','rabbit']);
 function drawCritter(ob,R,fill,h,al){const u=R,C=X;
  const M=(a,b)=>C.moveTo(a*u,b*u),L=(a,b)=>C.lineTo(a*u,b*u),B=(a,b,c,d,e,f)=>C.bezierCurveTo(a*u,b*u,c*u,d*u,e*u,f*u),Q=(a,b,c,d)=>C.quadraticCurveTo(a*u,b*u,c*u,d*u);
  const P=(f,st)=>{C.beginPath();f();C.closePath();C.fillStyle=st||fill;C.fill()};
@@ -348,6 +348,23 @@ function drawCritter(ob,R,fill,h,al){const u=R,C=X;
   C.globalAlpha*=.85;P(bell);C.globalAlpha/=.85;
   clip(bell,()=>{P(()=>{C.ellipse(0,-.3*u,.38*u,.3*u,0,0,7)},light);for(let i=0;i<4;i++)S(()=>{M(-.45+i*.3,-.05);Q(-.3+i*.2,-.5,0,-.75)},`hsla(${(h+40)%360},100%,88%,${al*.4})`,.015)});
   C.restore()}
+ else if(k==='whale'){const f=Math.sin(t*2.2+ob.ph)*.12,fl=Math.sin(t*2.2+ob.ph+1)*.05;
+  const body=()=>{M(1.0,-.02);B(.98,-.2,.8,-.32,.5,-.34);B(.1,-.36,-.4,-.26,-.8,-.1);B(-.9,-.06,-.98,-.04,-1.04,-.02);L(-1.04,.03);B(-.95,.05,-.85,.07,-.75,.1);B(-.4,.24,.1,.32,.45,.3);B(.75,.28,.95,.18,1.0,-.02)};
+  const back=`hsla(${(h+15)%360},85%,42%,${al})`;
+  P(()=>{M(.22,.22);B(.1,.42,-.12,.6,-.36,.66+fl);B(-.3,.58,-.12,.42,.06,.26)},back);
+  P(()=>{M(-1.0,-.01);B(-1.1,-.06,-1.2,-.26+f,-1.34,-.31+f);B(-1.3,-.24+f,-1.28,-.2+f,-1.27,-.16+f);B(-1.25,-.08,-1.22,-.03,-1.2,0);B(-1.22,.05,-1.25,.12+f*.6,-1.28,.18+f*.6);B(-1.3,.2+f*.6,-1.32,.24+f*.6,-1.34,.26+f*.6);B(-1.2,.22+f*.6,-1.1,.07,-1.0,.03)});
+  P(body);
+  clip(body,()=>{const gr=C.createLinearGradient(0,-.05*u,0,.3*u);gr.addColorStop(0,`hsla(${(h+40)%360},100%,86%,0)`);gr.addColorStop(1,light);C.fillStyle=gr;C.beginPath();M(1.0,.02);B(.8,.1,.6,.11,.42,.05);B(.1,.06,-.4,.04,-.9,.02);L(-.9,.4);L(1.1,.4);C.fill();
+   S(()=>{for(let i=0;i<9;i++){const y0=.09+i*.025;M(.88-i*.02,y0);B(.6,y0+.05,.2,y0+.04,-.15+i*.02,y0-.01)}},dark,.008);
+   const g2=C.createLinearGradient(0,-.36*u,0,0);g2.addColorStop(0,`hsla(${(h+10)%360},90%,30%,${al*.35})`);g2.addColorStop(1,`hsla(${h},90%,30%,0)`);C.fillStyle=g2;C.fillRect(-1.1*u,-.4*u,2.2*u,.4*u)});
+  P(()=>{M(-.44,-.255);B(-.5,-.31,-.55,-.36,-.62,-.37);B(-.6,-.3,-.62,-.24,-.67,-.2)});
+  S(()=>{M(.99,.02);B(.86,.09,.64,.11,.42,.05)},deep,.014);
+  for(const[bx,by]of[[.84,-.22],[.76,-.27],[.68,-.3],[.9,-.14],[.8,.0]])P(()=>{C.arc(bx*u,by*u,.012*u,0,7)},light);
+  for(const[bx,by]of[[.14,.32],[.03,.44],[-.1,.54],[-.22,.62]])P(()=>{C.arc(bx*u,(by+fl*(.1-bx))*u,.015*u,0,7)},light);
+  P(()=>{C.ellipse(.56*u,-.34*u,.025*u,.01*u,0,0,7)},deep);
+  const sp=Math.max(0,bass-.35)*1.6;if(sp>.05){C.fillStyle=`rgba(255,255,255,${al*Math.min(.85,sp)})`;
+   for(let i=0;i<30;i++){const sd=i%3===0?0:i%3===1?1:-1,q=(Math.floor(i/3)+.5)/10,j=((i*13)%5)/5-.4;const px=.56+sd*(q*.22+q*q*.12)*sp+sd*j*.02,py=-.36-(q*.75-q*q*.35)*sp-j*.03;C.beginPath();C.arc(px*u,py*u,(.008+q*.02)*u,0,7);C.fill()}}
+  eyeAt(.38,.0,.022);S(()=>{M(.355,-.02);Q(.38,-.035,.41,-.02)},deep,.008)}
  else if(k==='cat'){const st=Math.sin(t*8+ob.ph)*.09,tl=Math.sin(t*3+ob.ph)*.08;
   const back=`hsla(${(h+20)%360},90%,44%,${al})`,pink=`hsla(${(h+330)%360},100%,80%,${al})`;
   const leg=(lx,o2,c)=>{P(()=>{M(lx-.055,.05);B(lx-.06+o2*.4,.3,lx-.05+o2*.8,.45,lx-.045+o2,.58);L(lx+.045+o2,.58);B(lx+.05+o2*.8,.45,lx+.06+o2*.4,.3,lx+.055,.05)},c);
