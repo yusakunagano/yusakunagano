@@ -30,9 +30,11 @@ button.on{border-color:var(--on);background:rgba(255,46,136,.25)}
 <audio id="au" loop hidden></audio>
 <script>
 // ---- settings: change these to adjust ----
-const CREATURE_MAX=7;      // max fish/birds/butterflies/jellyfish/petals on screen (was 14)
+const CREATURE_MAX=11;      // max fish/birds/butterflies/jellyfish/petals on screen (was 14)
 const CREATURE_OUTLINE=false;
-const PICTO=true;          // true = flat pictogram silhouettes, no lines or patterns // true = white outline around creatures (old look)
+const PICTO=true;
+const LINE_SHARE=.5;       // share of creatures drawn as outline-only (the rest are solid)
+let LM=false;          // true = flat pictogram silhouettes, no lines or patterns // true = white outline around creatures (old look)
 const c=document.getElementById('c'),x=c.getContext('2d'),st=document.getElementById('st');
 const off=document.createElement('canvas'),o=off.getContext('2d');
 let W,H,dpr,t=0,hue=0,flash=0,shake=0,glitch=0,zoom=1;
@@ -188,6 +190,11 @@ function drawCreatures(){x.globalCompositeOperation='source-over';
   const h=(ob.h+t*40)%360;x.shadowColor=`hsla(${h},100%,60%,${al})`;x.shadowBlur=8+bass*12;
   const big=ob.k==='whale'||ob.r>100?.55:1;const g=PICTO?`hsla(${h},100%,62%,${al})`:x.createLinearGradient(-ob.r,-ob.r,ob.r,ob.r);if(!PICTO){g.addColorStop(0,`hsla(${h},100%,62%,${al})`);g.addColorStop(1,`hsla(${(h+70)%360},100%,58%,${al})`)}
   x.globalAlpha=(ob.k==='jelly'?.75:1)*big;
+  const lineK2=(CRIT.has(ob.k)||ob.k==='giraffe'||ob.k==='elephant')&&((ob.ph*1000|0)%100)/100<LINE_SHARE;LM=0;
+  if(lineK2){const dk=ob.k==='giraffe'||ob.k==='elephant'?drawBeast:drawCritter;if(lay.width!==c.width||lay.height!==c.height){lay.width=c.width;lay.height=c.height}
+   lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,lay.width,lay.height);lx.setTransform(x.getTransform());lx.globalAlpha=1;lx.shadowBlur=0;X=lx;
+   LM=1;dk(ob,ob.r*s,g,h,al);lx.globalCompositeOperation='destination-out';LM=2;dk(ob,ob.r*s,'#000',h,1);lx.globalCompositeOperation='source-over';LM=3;dk(ob,ob.r*s,g,h,al);LM=0;
+   x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=big;x.drawImage(lay,0,0);x.restore();x.shadowBlur=0;x.globalAlpha=1;x.restore();continue}
   if(ob.k==='giraffe'||ob.k==='elephant'){if(big<1){if(lay.width!==c.width||lay.height!==c.height){lay.width=c.width;lay.height=c.height}lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,lay.width,lay.height);lx.setTransform(x.getTransform());X=lx;drawBeast(ob,ob.r*s,g,h,al);x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=big;x.drawImage(lay,0,0);x.restore()}else{X=x;drawBeast(ob,ob.r*s,g,h,al)}x.shadowBlur=0;x.globalAlpha=1;x.restore();continue}
   const paint=C=>{X=C;if(CRIT.has(ob.k)){drawCritter(ob,ob.r*s,g,h,al);return}shape(C,ob,s);C.fillStyle=g;C.fill();
    if(ob.k==='whale'){const r=ob.r*s;C.beginPath();C.moveTo(r*.1,r*.25);C.quadraticCurveTo(r*.05,r*.55,-r*.2,r*.6);C.quadraticCurveTo(-r*.05,r*.38,-r*.12,r*.28);C.closePath();C.fill()}
@@ -206,7 +213,7 @@ let X=null;const lay=document.createElement('canvas'),lx=lay.getContext('2d');
 function eye(px,py,rr,h,al){X.fillStyle=`hsla(${h},90%,30%,${al})`;X.beginPath();X.arc(px,py,rr*.8,0,7);X.fill()}
 function drawBeast(ob,R,fill,h,al){const u=R,C=X;
  const M=(a,b)=>C.moveTo(a*u,b*u),L=(a,b)=>C.lineTo(a*u,b*u),B=(a,b,c,d,e,f)=>C.bezierCurveTo(a*u,b*u,c*u,d*u,e*u,f*u),Q=(a,b,c,d)=>C.quadraticCurveTo(a*u,b*u,c*u,d*u);
- const P=(f,st)=>{C.beginPath();f();C.closePath();C.fillStyle=PICTO?fill:(st||fill);C.fill()};
+ const P=(f,st)=>{if(LM===3)return;C.beginPath();f();C.closePath();if(LM===1){C.strokeStyle=PICTO?fill:(st||fill);C.lineWidth=Math.max(3,.06*u);C.lineJoin='round';C.stroke()}else{C.fillStyle=PICTO?fill:(st||fill);C.fill()}};
  const S=(f,st,w)=>{if(PICTO)return;C.beginPath();f();C.strokeStyle=st;C.lineWidth=Math.max(.8,w*u);C.lineCap='round';C.lineJoin='round';C.stroke()};
  const clip=(f,g)=>{if(PICTO)return;C.save();C.beginPath();f();C.closePath();C.clip();g();C.restore()};
  const dark=`hsla(${(h+20)%360},85%,30%,${al*.5})`,deep=`hsla(${h},90%,28%,${al})`,light=`hsla(${(h+40)%360},100%,86%,${al*.85})`,
@@ -246,10 +253,10 @@ function drawBeast(ob,R,fill,h,al){const u=R,C=X;
    S(()=>{for(let i=0;i<9;i++){const yy=.08+i*.055,xx=.88+sw*(.3+i*.08);M(xx-.05,yy);Q(xx,yy+.015,xx+.06,yy-.01)}},dark,.012);
    S(()=>{M(-.55,-.2);Q(-.5,.0,-.55,.2);M(-.45,-.3);Q(-.38,-.05,-.42,.15)},dark,.012)});
   leg(.08,st);leg(-.28,-st);
-  C.beginPath();M(.71,.08);B(.77,.21,.88,.27,1.02,.22);B(.98,.18,.87,.17,.77,.03);C.closePath();C.fillStyle=white;C.fill();
+  if(LM===3){C.beginPath();M(.71,.08);B(.77,.21,.88,.27,1.02,.22);B(.98,.18,.87,.17,.77,.03);C.closePath();C.strokeStyle=fill;C.lineWidth=Math.max(1.5,.03*u);C.stroke()}C.beginPath();M(.71,.08);B(.77,.21,.88,.27,1.02,.22);B(.98,.18,.87,.17,.77,.03);C.closePath();if(LM===1){C.strokeStyle=fill;C.lineWidth=Math.max(3,.06*u);C.stroke()}else if(LM===2){C.fill()}else if(!LM){C.fillStyle=white;C.fill()}
   C.save();C.translate(.48*u,-.2*u);C.scale(fl,1);C.translate(-.48*u,.2*u);
   const ear=()=>{M(.52,-.47);B(.3,-.6,.08,-.42,.1,-.12);B(.1,.12,.2,.3,.32,.33);B(.4,.32,.44,.2,.46,.08);B(.5,-.05,.54,-.25,.52,-.47)};
-  C.beginPath();ear();C.closePath();C.fillStyle=PICTO?`hsla(${h},100%,76%,${al})`:`hsla(${(h+10)%360},95%,55%,${al})`;C.fill();clip(ear,()=>{P(()=>{M(.48,-.4);B(.3,-.48,.15,-.35,.17,-.12);B(.18,.08,.26,.22,.33,.24);B(.4,.2,.42,.05,.45,-.05)},`hsla(${(h+340)%360},100%,78%,${al*.55})`)});
+  if(LM===3){C.beginPath();ear();C.closePath();C.strokeStyle=fill;C.lineWidth=Math.max(1.5,.03*u);C.stroke()}C.beginPath();ear();C.closePath();if(LM===1){C.strokeStyle=fill;C.lineWidth=Math.max(3,.06*u);C.stroke()}else if(LM===2){C.fill()}else if(!LM){C.fillStyle=PICTO?`hsla(${h},100%,76%,${al})`:`hsla(${(h+10)%360},95%,55%,${al})`;C.fill()}clip(ear,()=>{P(()=>{M(.48,-.4);B(.3,-.48,.15,-.35,.17,-.12);B(.18,.08,.26,.22,.33,.24);B(.4,.2,.42,.05,.45,-.05)},`hsla(${(h+340)%360},100%,78%,${al*.55})`)});
   S(ear,dark,.018);S(()=>{M(.45,-.3);B(.3,-.3,.22,-.1,.28,.1)},dark,.012);C.restore();
   S(()=>{M(.82,-.42);Q(.78,-.3,.72,-.28)},dark,.012);
   C.fillStyle=deep;C.beginPath();C.ellipse(.7*u,-.22*u,.028*u,.022*u,0,0,7);C.fill();S(()=>{M(.665,-.255);Q(.7,-.27,.735,-.245)},deep,.014);
@@ -259,12 +266,12 @@ function drawBeast(ob,R,fill,h,al){const u=R,C=X;
 const CRIT=new Set(['whale','fish','shark','clown','angel','puffer','manta','bird','butterfly','jelly','cat','rabbit']);
 function drawCritter(ob,R,fill,h,al){const u=R,C=X;
  const M=(a,b)=>C.moveTo(a*u,b*u),L=(a,b)=>C.lineTo(a*u,b*u),B=(a,b,c,d,e,f)=>C.bezierCurveTo(a*u,b*u,c*u,d*u,e*u,f*u),Q=(a,b,c,d)=>C.quadraticCurveTo(a*u,b*u,c*u,d*u);
- const P=(f,st)=>{C.beginPath();f();C.closePath();C.fillStyle=PICTO?fill:(st||fill);C.fill()};
+ const P=(f,st)=>{if(LM===3)return;C.beginPath();f();C.closePath();if(LM===1){C.strokeStyle=PICTO?fill:(st||fill);C.lineWidth=Math.max(3,.06*u);C.lineJoin='round';C.stroke()}else{C.fillStyle=PICTO?fill:(st||fill);C.fill()}};
  const S=(f,st,w)=>{if(PICTO)return;C.beginPath();f();C.strokeStyle=st;C.lineWidth=Math.max(.8,w*u);C.lineCap='round';C.lineJoin='round';C.stroke()};
  const clip=(f,g)=>{if(PICTO)return;C.save();C.beginPath();f();C.closePath();C.clip();g();C.restore()};
  const dark=`hsla(${(h+20)%360},85%,30%,${al*.55})`,deep=`hsla(${h},90%,30%,${al})`,light=`hsla(${(h+40)%360},100%,86%,${al*.85})`,
   fin=`hsla(${(h+35)%360},100%,70%,${al*.8})`,white=`rgba(255,255,255,${al*.92})`;
- const eyeAt=(px,py,rr)=>{C.fillStyle=deep;C.beginPath();C.arc(px*u,py*u,rr*u,0,7);C.fill()};
+ const eyeAt=(px,py,rr)=>{if(LM===1||LM===2)return;C.fillStyle=deep;C.beginPath();C.arc(px*u,py*u,rr*u,0,7);C.fill()};
  const tw=Math.sin(t*12+ob.ph)*.12, k=ob.k;
  if(k==='fish'){
   const body=()=>{M(1,0);B(.95,-.3,.55,-.45,.1,-.42);B(-.35,-.38,-.62,-.18,-.72,0);B(-.62,.18,-.35,.36,.1,.38);B(.55,.4,.95,.28,1,0)};
