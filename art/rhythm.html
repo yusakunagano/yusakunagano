@@ -188,11 +188,16 @@ function drawCreatures(){x.globalCompositeOperation='source-over';
   const big=ob.k==='whale'||ob.r>100?.55:1;const g=x.createLinearGradient(-ob.r,-ob.r,ob.r,ob.r);g.addColorStop(0,`hsla(${h},100%,62%,${al})`);g.addColorStop(1,`hsla(${(h+70)%360},100%,58%,${al})`);
   x.globalAlpha=(ob.k==='jelly'?.75:1)*big;
   if(ob.k==='giraffe'||ob.k==='elephant'){if(big<1){if(lay.width!==c.width||lay.height!==c.height){lay.width=c.width;lay.height=c.height}lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,lay.width,lay.height);lx.setTransform(x.getTransform());X=lx;drawBeast(ob,ob.r*s,g,h,al);x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=big;x.drawImage(lay,0,0);x.restore()}else{X=x;drawBeast(ob,ob.r*s,g,h,al)}x.shadowBlur=0;x.globalAlpha=1;x.restore();continue}
-  shape(x,ob,s);x.fillStyle=g;x.fill();x.shadowBlur=0;x.globalAlpha=1;if(CREATURE_OUTLINE){x.strokeStyle=`rgba(255,255,255,${al*.85})`;x.lineWidth=1.6;x.stroke()}
-  X=x;x.globalAlpha=big;if(ob.k==='cat'||ob.k==='rabbit')eye(ob.r*s*(ob.k==='cat'?.42:.45),-ob.r*s*(ob.k==='cat'?.32:.24),ob.r*s*.09,h,al);
-  if(ob.k==='whale'){const R=ob.r*s;eye(R*.62,R*.02,R*.05,h,al);
-   x.strokeStyle=`rgba(255,255,255,${al*.35})`;x.lineWidth=Math.max(1,R*.012);x.beginPath();for(let k=0;k<5;k++){const yy=R*(.12+k*.04);x.moveTo(R*.85-k*R*.02,yy);x.quadraticCurveTo(R*.4,yy+R*.06,-R*.05,yy+R*.02)}x.stroke()}
-  if(ob.k==='fish'||ob.k==='bird')eye(ob.r*s*(ob.k==='fish'?.55:.38),-ob.r*s*.08,ob.r*s*.09,h,al);
+  const paint=C=>{X=C;shape(C,ob,s);C.fillStyle=g;C.fill();
+   if(ob.k==='whale'){const r=ob.r*s;C.beginPath();C.moveTo(r*.1,r*.25);C.quadraticCurveTo(r*.05,r*.55,-r*.2,r*.6);C.quadraticCurveTo(-r*.05,r*.38,-r*.12,r*.28);C.closePath();C.fill()}
+   C.shadowBlur=0;if(CREATURE_OUTLINE){C.strokeStyle=`rgba(255,255,255,${al*.85})`;C.lineWidth=1.6;C.stroke()}
+   if(ob.k==='cat'||ob.k==='rabbit')eye(ob.r*s*(ob.k==='cat'?.42:.45),-ob.r*s*(ob.k==='cat'?.32:.24),ob.r*s*.09,h,al);
+   if(ob.k==='whale'){const R=ob.r*s;eye(R*.62,R*.02,R*.05,h,al);
+    C.strokeStyle=`rgba(255,255,255,${al*.35})`;C.lineWidth=Math.max(1,R*.012);C.beginPath();for(let k=0;k<5;k++){const yy=R*(.12+k*.04);C.moveTo(R*.85-k*R*.02,yy);C.quadraticCurveTo(R*.4,yy+R*.06,-R*.05,yy+R*.02)}C.stroke()}
+   if(ob.k==='fish'||ob.k==='bird')eye(ob.r*s*(ob.k==='fish'?.55:.38),-ob.r*s*.08,ob.r*s*.09,h,al)};
+  if(big<1){if(lay.width!==c.width||lay.height!==c.height){lay.width=c.width;lay.height=c.height}lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,lay.width,lay.height);lx.setTransform(x.getTransform());lx.globalAlpha=1;lx.shadowBlur=0;
+   paint(lx);x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=big;x.drawImage(lay,0,0);x.restore()}else paint(x);
+  x.shadowBlur=0;
   x.globalAlpha=1;x.restore()}}
 
 // detailed giraffe / elephant, drawn part by part so overlapping parts never punch holes
