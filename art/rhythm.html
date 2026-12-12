@@ -29,6 +29,9 @@ button.on{border-color:var(--on);background:rgba(255,46,136,.25)}
 </div>
 <audio id="au" loop hidden></audio>
 <script>
+// ---- settings: change these to adjust ----
+const CREATURE_MAX=7;      // max fish/birds/butterflies/jellyfish/petals on screen (was 14)
+const CREATURE_OUTLINE=false; // true = white outline around creatures (old look)
 const c=document.getElementById('c'),x=c.getContext('2d'),st=document.getElementById('st');
 const off=document.createElement('canvas'),o=off.getContext('2d');
 let W,H,dpr,t=0,hue=0,flash=0,shake=0,glitch=0,zoom=1;
@@ -77,7 +80,7 @@ function pick(){const p=pals[palI];return(p[Math.random()*p.length|0]+rnd(-15,15
 function spawnAt(px,py,n,pow){for(let i=0;i<n;i++){const a=rnd(0,6.283),sp=rnd(2,9)*pow;
  items.push({k:kinds[Math.random()*kinds.length|0],x:px,y:py,r:rnd(14,60)*(.5+pow*.5),h:pick(),rot:rnd(0,6.28),vr:rnd(-.12,.12),
  vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:rnd(.006,.016),fill:Math.random()<.6,ph:rnd(0,6.28)});
- const ob=items[items.length-1];if(topK.has(ob.k)){ob.decay*=.4;ob.fill=true;ob.r=rnd(26,58)*(.7+pow*.3)}}if(items.length>260)items.splice(0,items.length-260)}
+ const ob=items[items.length-1];if(topK.has(ob.k)&&items.filter(q=>topK.has(q.k)).length>CREATURE_MAX){ob.k=kinds[Math.random()*12|0]}if(topK.has(ob.k)){ob.decay*=.4;ob.fill=true;ob.r=rnd(26,58)*(.7+pow*.3)}}if(items.length>260)items.splice(0,items.length-260)}
 function beat(p){beatN++;hue=(hue+47)%360;flash=Math.min(1,.35*p);shake=14*p;zoom=1+.06*p;
  if(beatN%8===0){palI=(palI+1)%pals.length;glitch=1}
  if(beatN%16===0)glitch=1;
@@ -151,7 +154,7 @@ function drawScene(now){
   shape(o,ob,s);if(lineK.has(ob.k)||!ob.fill){o.strokeStyle=col;o.lineWidth=2.5+bass*3;o.stroke()}else{o.fillStyle=col;o.fill()}
   o.restore()}
  items=items.filter(ob=>ob.life>0);if(items.length<40)spawnAt(rnd(0,W),rnd(0,H),2,.6);
- if(items.filter(ob=>topK.has(ob.k)).length<14)spawnCreature();
+ if(items.filter(ob=>topK.has(ob.k)).length<CREATURE_MAX)spawnCreature();
 }
 // creatures: a crisp top layer, outside the kaleidoscope so fish, birds and butterflies stay readable
 function spawnCreature(){const k=crit[Math.random()*crit.length|0],side=Math.random()<.5,sp=rnd(2,4);
@@ -162,7 +165,7 @@ function drawCreatures(){x.globalCompositeOperation='source-over';
   x.save();x.translate(ob.x,ob.y);x.rotate(swim.has(ob.k)?Math.atan2(ob.vy,ob.vx):ob.k==='jelly'?0:ob.rot);if(ob.k==='petal')x.scale(Math.cos(t*3+ob.ph),1);
   const h=(ob.h+t*40)%360;x.shadowColor=`hsla(${h},100%,60%,${al})`;x.shadowBlur=18+bass*30;
   shape(x,ob,s);const g=x.createLinearGradient(-ob.r,-ob.r,ob.r,ob.r);g.addColorStop(0,`hsla(${h},100%,62%,${al})`);g.addColorStop(1,`hsla(${(h+70)%360},100%,58%,${al})`);
-  x.fillStyle=g;x.globalAlpha=ob.k==='jelly'?.75:1;x.fill();x.shadowBlur=0;x.globalAlpha=1;x.strokeStyle=`rgba(255,255,255,${al*.85})`;x.lineWidth=1.6;x.stroke();
+  x.fillStyle=g;x.globalAlpha=ob.k==='jelly'?.75:1;x.fill();x.shadowBlur=0;x.globalAlpha=1;if(CREATURE_OUTLINE){x.strokeStyle=`rgba(255,255,255,${al*.85})`;x.lineWidth=1.6;x.stroke()}
   if(ob.k==='fish'||ob.k==='bird'){x.fillStyle=`rgba(10,8,20,${al})`;x.beginPath();x.arc(ob.r*s*(ob.k==='fish'?.55:.38),-ob.r*s*.08,ob.r*s*.08,0,7);x.fill()}
   x.restore()}}
 // moving aurora background: drifting colour blobs + slow rotating stripes, all pulsing with the bass
