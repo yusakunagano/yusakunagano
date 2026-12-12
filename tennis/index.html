@@ -2559,7 +2559,7 @@ function updateRig(R){
     pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0); pole.normalize();
     const E = S0.clone().addScaledVector(dir, a).addScaledVector(pole, hh);
     R.shoulders[i].position.copy(S0); R.shoulders[i].scale.set(0.062 * R.kW, 0.05 * R.kW, 0.058 * R.kW); setLimb(R.traps[i], W(sa * 0.25 * twc, -sa * 0.25 * tws, 1.27), W(sa * 0.85 * twc, -sa * 0.85 * tws, 1.185)); R.elbows[i].position.copy(E); R.hands[i].position.copy(H);
-    if (R.body) { const n = sa > 0 ? 'R' : 'L'; R.bj['sho' + n] = S0; R.bj['elb' + n] = E; R.bj['wri' + n] = H; R.bref['p' + n] = pole.clone(); }
+    if (R.body) { const n = (sa > 0) !== !!p.lefty ? 'R' : 'L'; /* 左利きは鏡写しなので、体のモデルの左右の骨も入れ替える */ R.bj['sho' + n] = S0; R.bj['elb' + n] = E; R.bj['wri' + n] = H; R.bref['p' + n] = pole.clone(); }
     setLimb(R.ua[i], S0, E); setLimb(R.fa[i], E, H); setLimb(R.sleeves[i], S0, S0.clone().lerp(E, 0.45));
     // 拳：手首の先に、前腕の向きにそろえた握りこぶし
     const fd = new V3().subVectors(H, E).normalize();
@@ -2584,7 +2584,7 @@ function updateRig(R){
     gy.applyQuaternion(wrQ); // 手首を回した分だけ手も回す（一周しても途中で裏返らない）
     const gz = new V3().crossVectors(yAx, gy);
     if (pose.wf) { // 手首の上下：親指以外の指が曲がる向き（手のひら側⇔手の甲側）に、手とラケットをいっしょに曲げる
-      const fax = new V3().crossVectors(f0, gz); if (fax.lengthSq() > 1e-6) { fax.normalize(); const qf = new THREE.Quaternion().setFromAxisAngle(fax, -pose.wf);
+      const fax = new V3().crossVectors(f0, gz); if (fax.lengthSq() > 1e-6) { fax.normalize(); const qf = new THREE.Quaternion().setFromAxisAngle(fax, -hand * pose.wf);
         yAx.applyQuaternion(qf); gy.applyQuaternion(qf); gz.applyQuaternion(qf); xAx.applyQuaternion(qf); zAx.applyQuaternion(qf);
         R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx)); } }
     R.fists[0].userData.basis = [yAx.clone(), gy, gz]; // 親指の側にラケットの先が来る
