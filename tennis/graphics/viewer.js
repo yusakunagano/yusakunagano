@@ -4,9 +4,9 @@ const VW_ACTS = [
   ['receive','リターン待ち'], ['ready', '構え（後ろ）'], ['net', '構え（ネット前）'], ['runR', '右へ走る'], ['runL', '左へ走る'], ['runF', '前へ走る'],
   ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['footwork','切り返し（左右）'], ['footback','切り返し（前後）'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fslow','フォア・低い球'], ['fshigh','フォア・高い球'], ['bslow','バック・低い球'], ['bshigh','バック・高い球'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォア・ミドル'], ['fvlow','フォア・ロー'], ['fvhigh','フォア・ハイ'], ['bv', 'バックボレー'], ['bvlow','バック・ロー'], ['bvhigh','バック・ハイ'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
   ['sm', 'スマッシュ'], ['jk', 'エアK'], ['bjk', 'ジャンプバック'], ['serveF', 'フラットサーブ'], ['serveS', 'スライスサーブ'], ['serveK', 'キックサーブ'],
-  ['reach', 'ギリギリで返す'], ['whiff', '届かない（空振り）'], ['fall', '転ぶ'],
+  ['wideF','端で踏ん張る（フォア）'], ['wideB','端で踏ん張る（バック）'], ['reach', 'ギリギリで返す'], ['whiff', '届かない（空振り）'], ['fall', '転ぶ'],
 ];
-const VW_LEN = { rhythm:2.42, miss:2.1,rim:2.85, receive:3, footwork:3.6, footback:3.6, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fslow:1.8, fshigh:1.8, bslow:1.8, bshigh:1.8, fvhigh:1.6, bvlow:1.6, bvhigh:1.6, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
+const VW_LEN = { rhythm:2.42, miss:2.1,rim:2.85, receive:3, footwork:3.6, footback:3.6, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fslow:1.8, fshigh:1.8, bslow:1.8, bshigh:1.8, fvhigh:1.6, bvlow:1.6, bvhigh:1.6, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, wideF: 2.7, wideB: 2.7, reach: 1.6, whiff: 1.6, fall: 2.2 };
 function viewerSetup(){
   document.getElementById('menu').classList.add('hidden');
   hud.classList.add('hidden');
@@ -199,12 +199,12 @@ function mederoReview(){
 }
 function vwReset(p){
   p.mvx=p.mvy=0; p.previewContact=null;p.hitPt=null;p.compact=false;
-  Object.assign(p, { x: 0, y: HL - 2, mv: 0, walk: 0, vxs: 0, vys: 0, st: 9, prep: 0, prepType: null, shot: null, jumpT: 9, lungeT: 9, fallT: 9, label: 0, tag: '', serveSwing: false, fromPose: null });
+  Object.assign(p, { x: 0, y: HL - 2, mv: 0, walk: 0, vxs: 0, vys: 0, st: 9, prep: 0, prepType: null, shot: null, jumpT: 9, lungeT: 9, fallT: 9, braceT: 9, braceK: 0, label: 0, tag: '', serveSwing: false, fromPose: null });
   state = 'rally'; tossing = false; timer = 0; tossT = 0; ball.x = 99;
 }
 function vwStart(act){
   server=act==='receive'?1:0;
-  vw.act=act;vw.t=0;vw.fired={};
+  vw.act=act;vw.t=0;vw.fired={};vw.hitAt=/^wide/.test(act)?1.16:.8;
   vwReset(human);
   if(['net','side','bvc'].includes(act)||/^[fb]v(low|high)?$/.test(act))human.y=3.2;
   // A new drill starts at a different court position.
@@ -287,6 +287,24 @@ function viewerUpdate(dt){
         // Keep the outbound path independent of the player's recovery.
         if(t>=.8)ball.x=p.hitPt.x-(t-.8)*1.3;
       }
+      break;
+    }
+    case 'wideF': case 'wideB': {
+      // 端へ走る → 外側の足で踏ん張って打つ → 蹴り返して戻る
+      const shot=a==='wideF'?'fs':p.oneBH?'bs1':'bs',way=(a==='wideF'?1:-1)*(p.lefty?-1:1),hitAt=vw.hitAt,x=p.x,left=hitAt-t;
+      p.prepType=shot;
+      const q=p.previewContact=new V3(way*(shot==='fs'?3.5:3.32),.96,HL-2.52),dt2=t-hitAt;
+      ball.x=q.x+dt2*(dt2<0?way*4.5:-way*7);ball.y=q.z-Math.abs(dt2)*(dt2<0?13:19);ball.z=q.y-.055+dt2*(dt2<0?1.2:3.4)-4.9*dt2*dt2;
+      if(ball.z<0)ball.z=Math.abs(ball.z)*.7;
+      if(dt2<-.55||dt2>.7)ball.x=99;
+      if(dt2>=0)p.hitPt=q;
+      if(left<=.31&&left>0){if(vwOnce('brace')){p.braceT=-left;p.braceK=1;p.braceDir=way;p.braceStop=false;}if(left<.25)p.braceStop=true;}
+      if(p.braceT<9)p.braceT+=dt;
+      if(t<hitAt)p.prep=serveEase((t-.3)/.5);
+      else if(vwOnce('hit')){p.shot=shot;p.fromPose=prepPose(p);p.prep=0;p.st=dt2;p.braceT=dt2;p.label=1.1;p.tag='踏ん張り！';}
+      if(t<hitAt+.1)accelerate(p,(t<.2?0:way)*4.4,0,dt);else movePlayer(p,0,HL-2,dt,4.4);
+      const vx=(p.x-x)/Math.max(.001,dt);
+      p.vxs=vx;p.vys=0;p.walk+=Math.abs(vx)*dt*3.8;p.mv+=((Math.abs(vx)>.35?1:0)-p.mv)*(1-Math.exp(-18*dt));
       break;
     }
     case 'runR': run(3.3, 0, 3.3); break;

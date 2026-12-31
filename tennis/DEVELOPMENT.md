@@ -7,7 +7,7 @@
 | 担当 | ファイル | 内容 |
 | --- | --- | --- |
 | Claude | game/settings.js | 初期設定、難易度、選手ID・能力値、コート特性 |
-| Claude | game/match.js、rules.js、simulation.js | 試合開始、得点・ショット判定、ボール・選手の移動とCPU |
+| Claude | game/match.js、rules.js、simulation.js | 試合開始、得点・ショット判定、ボール・選手の移動とCPU。`readBrace`＝端での踏ん張り（braceT/K/Dir） |
 | Claude | game/ball.js | ボールの回転・曲がり・バウンド・転がり、打点の予測 |
 | Claude | game/career.js、ranking.js、online.js | キャリア、トーナメント、ランキング、対戦通信 |
 | Claude | game/ui.js、ui.css、input.js、audio.js | メニュー、HUD、タッチ操作、音 |
@@ -18,7 +18,7 @@
 | 共有 | graphics/broadcast.js | LED看板、試合時計、ナイター照明、得点時の看板演出 |
 | 共有 | graphics/crowd.js、models/crowd.js | 観客（顔がボールを追う・拍手・立ち上がり）とその絵 |
 | 共有 | graphics/staff.js、models/staff.js | 主審・線審・ボールパーソン |
-| 共有 | graphics/effects.js | バウンドの跡・土ぼこり・球の残像、汗、カメラの揺れ |
+| 共有 | graphics/effects.js | バウンドの跡・土ぼこり・球の残像、汗、カメラの揺れ。`hitEffects`＝打球の衝撃、`braceEffects`＝踏ん張る足元 |
 | ChatGPT | models/、img/ | 3Dデータと画像 |
 | 共有 | index.html、main.js、graphics/api.js | HTMLと読み込み順、メインループとリプレイ、描画の呼び出し口 |
 

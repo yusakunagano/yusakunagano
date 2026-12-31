@@ -232,14 +232,18 @@ function hit(p, reach = 1.5){
   if (isSmash) spd = (p.isHuman ? 32 : [25, 28, 31, 32, 33][level]) * (mishit ? 0.6 : 1);
   // ギリギリで届いた球：体勢を崩して、ゆるい球で返す
   const stretch = Math.max(0, Math.min(1, (Math.abs(ball.x - p.x) / reach - 0.8) / 0.2)); // 体の横へ大きく外れた球だけ
-  const lunge = stretch > 0.15 && !isSmash && !isAirK;
+  // 端で踏ん張れた時は、体が伸びきる手前の球まで、しっかり打ち返せる
+  const dug = !isVolley && !isSmash && !isAirK && p.braceHit === rallyHits && (p.braceT ?? 9) < .05 ? p.braceK : 0;
+  const lunge = stretch > (dug > .4 ? .55 : .15) && !isSmash && !isAirK;
+  if (dug > .4 && !lunge && !lob && !drop && stretch > .15) { spd *= .88; tx *= .85; dist = Math.hypot(tx - ball.x, ty - ball.y); }
   if (lunge) {
     lob = true; power = false; drop = false;
     const W2 = mode === 'doubles' ? DW : SW;
     tx = Math.max(-W2 + 0.8, Math.min(W2 - 0.8, tx * 0.5 + (Math.random() - .5) * 2.5));
     ty = -s * (5 + Math.random() * 5.5);
     dist = Math.hypot(tx - ball.x, ty - ball.y);
-    p.lungeT = 0; p.lungeDir = Math.sign((ball.x - p.x) * s) || 1; // 体を傾ける向き（その人の右=+1）
+    if (dug) p.braceK = 1; // 足を踏ん張ったまま、上体だけ球へ伸ばす
+    else { p.lungeT = 0; p.lungeDir = Math.sign((ball.x - p.x) * s) || 1; } // 体を傾ける向き（その人の右=+1）
     if (isVolley) { // ボレーで手を伸ばして何とか当てる：ポヨーンと短く浮く
       p.shot = side === 'f' ? 'fvs' : 'bvs';
       tx = Math.max(-W2 + 0.8, Math.min(W2 - 0.8, ball.x * 0.6 + (Math.random() - .5) * 3));
@@ -269,15 +273,16 @@ function hit(p, reach = 1.5){
   ball.volley = isVolley; ball.spin = slice && !isSmash ? 'slice' : null;
   techAdd(p, isSmash ? 'smash' : isAirK ? 'airk' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'stretchV' : 'reach') : drop ? 'drop' : lob ? 'lob' : slice ? 'slice' : isVolley ? 'volley' : power ? 'power' : 'stroke');
   if (approachShot && !mishit) techAdd(p, 'approach');
-  p.tag = approachShot && !mishit ? 'アプローチ！' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'なんとか…！' : 'ギリギリ…') : slice && !isSmash ? (p.shot === 'fsl' || p.shot === 'bsl' ? '' : 'スライス') : close === 'ctrl' ? 'ブレた！' : drop && !isSmash ? 'ドロップ' : close === 'float' ? 'ふわっ…' : close === 'good' ? 'ナイス反応！' : mishit ? '詰まった！' : weak ? '正面…' : power ? '強打！' : '';
+  p.tag = approachShot && !mishit ? 'アプローチ！' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'なんとか…！' : 'ギリギリ…') : slice && !isSmash ? (p.shot === 'fsl' || p.shot === 'bsl' ? '' : 'スライス') : close === 'ctrl' ? 'ブレた！' : drop && !isSmash ? 'ドロップ' : close === 'float' ? 'ふわっ…' : close === 'good' ? 'ナイス反応！' : mishit ? '詰まった！' : weak ? '正面…' : power ? '強打！' : dug > .5 && !lob && Math.abs(ball.x) > 2.7 ? '踏ん張り！' : '';
   p.compact = isServe && !lob && !power && !drop && !slice && /^(f|b)s/.test(p.shot || ''); // サーブリターン（ボタンなし）はコンパクトに振る
+  if ((p.braceT ?? 9) < .05) p.braceT = 0;
   lastHitter = p; bounces = 0; isServe = false; rallyHits++; p.stam = Math.max(0.05, (p.stam ?? 1) - (0.006 + 0.0012 * Math.min(10, rallyHits)) * (1.36 - 0.09 * ((p.char && p.char.sta) || 3)) * (p.staMul || 1)); // 打つたびに少し疲れる（ラリーが長いほど）
   hitFrom = { x: ball.x, y: ball.y };
   p.prepType = p.prepType && p.prepType === p.shot ? p.prepType : p.shot;
   p.fromPose = tennisView.swingStart(p);
   p.swing = 0.25; p.st = 0; p.prep = 0; p.serveSwing = false; p.hitPt = tennisView.impact(ball); // ラケットを打点へ寄せる
   if (!p.isHuman && mode === 'singles' && p.char && !lob && Math.random() < stK(p, 'net') * 0.08) p.netRush = true; // 前に出やすい選手は打ったあとネットへ
-  playHit(isSmash ? 1.35 : power || isAirK ? 1.2 : lob || drop || mishit ? .55 : isVolley ? .8 : .85 + Math.min(.25, spd / 130), ball, isSmash ? 'serve' : isVolley ? 'volley' : slice || drop ? 'slice' : '');
+  playHit(isSmash ? 1.35 : power || isAirK ? 1.2 : lob || drop || mishit ? .55 : isVolley ? .8 : .85 + Math.min(.25, spd / 130) + (dug > .5 ? .1 : 0), ball, isSmash ? 'serve' : isVolley ? 'volley' : slice || drop ? 'slice' : '');
   p.label = 0.9;
   for (const q of players) q.cool = 0;
   p.cool = 0.4;
@@ -328,7 +333,7 @@ function serve(p){
 // ---- point resolution ----
 const TECH_NAME = { stroke: 'ストローク', power: '強打', slice: 'スライス', lob: 'ロブ', drop: 'ドロップ', volley: 'ボレー', smash: 'スマッシュ', airk: 'エアK', approach: 'アプローチ', reach: 'ギリギリ返球', stretchV: 'ギリギリボレー', flatServe: 'フラットサーブ', sliceServe: 'スライスサーブ', kickServe: 'キックサーブ', ace: 'サービスエース' };
 let replay = null, rpBuf = []; // スロー再生：直前の様子を記録しておき、いい点が入ったらアップでゆっくり見せる
-const RP_KEYS = ['x', 'y', 'vxs', 'vys', 'walk', 'mv', 'st', 'shot', 'prep', 'prepType', 'jumpT', 'jumpAmp', 'serveSwing', 'lungeT', 'lungeDir', 'fallT', 'fromPose', 'label', 'tag', 'hitPt', 'serveForm', 'volleyAt'];
+const RP_KEYS = ['x', 'y', 'vxs', 'vys', 'walk', 'mv', 'st', 'shot', 'prep', 'prepType', 'jumpT', 'jumpAmp', 'serveSwing', 'lungeT', 'lungeDir', 'fallT', 'fromPose', 'label', 'tag', 'hitPt', 'serveForm', 'volleyAt', 'braceT', 'braceK', 'braceDir', 'braceStop'];
 function rpRecord(dt){
   if (online || !ball || !(state === 'rally' || state === 'serve' || state === 'dead')) return;
   rpBuf.push({ dt, b: [ball.x, ball.y, ball.z], ps: players.map(p => RP_KEYS.map(k => p[k])) }); if (rpBuf.length > 520) rpBuf.shift();

@@ -311,6 +311,8 @@ function setBody(R){
     if(name==='Skin')skinResponse(mt,R);
     else if(name==='Socks')knitBands(mt,R);
     else sportsFabric(mt,R,name);
+    // The shirt hangs over the shorts, even where a deep knee bend presses them together.
+    if(name==='Shirt'){mt.polygonOffset=true;mt.polygonOffsetFactor=0;mt.polygonOffsetUnits=-5000;}
     const mesh=new THREE.SkinnedMesh(geometry,mt);
     mesh.bind(skeleton,new THREE.Matrix4());
     mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;

@@ -8,14 +8,52 @@ function predictAtY(yLine){
 const ACC = 14, DEC = 18;
 function accelerate(p, dvx, dvy, dt){
   p.mvx = p.mvx || 0; p.mvy = p.mvy || 0;
+  const plant = bracePlant(p), kick = bracePush(p); // 踏ん張っている間は体を止め、打った後は強く蹴り返す
+  dvx *= 1 - plant; dvy *= 1 - .8 * plant;
   const stm = p.stam ?? 1, fat = 1 - stm; dvx *= 1 - 0.14 * fat; dvy *= 1 - 0.14 * fat; dt *= 1 - 0.3 * fat; // 疲れると足が遅く、動き出しも鈍い
   const ex = dvx - p.mvx, ey = dvy - p.mvy, e = Math.hypot(ex, ey);
   if (e > 1e-6) {
     const speedingUp = Math.hypot(dvx, dvy) > Math.hypot(p.mvx, p.mvy) && (dvx * p.mvx + dvy * p.mvy) >= 0;
-    const lim = (speedingUp ? ACC : DEC) * dt, k = Math.min(1, lim / e);
+    const lim = (speedingUp ? ACC * (1 + .75 * kick) : DEC * (1 + .25 * plant + .3 * kick)) * dt, k = Math.min(1, lim / e);
     p.mvx += ex * k; p.mvy += ey * k;
   }
   p.x += p.mvx * dt; p.y += p.mvy * dt;
+}
+// ---- 端で踏ん張って打つ ----
+// 左右に振られて走ってきた時、打つ直前に外側の足を踏み込んで体を止める。
+// braceT = 打点までの時間（打つ前は−）、braceK = 踏ん張りの強さ 0〜1、braceDir = 踏み込む向き（コートの x）
+const BRACE_AT = .32, BRACE_END = .62;
+const ease01 = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+function braced(p){ return (p.braceT ?? 9) < BRACE_END ? p.braceK || 0 : 0; }
+function bracePlant(p){
+  const k = braced(p), t = p.braceT; if (!k) return 0;
+  return (t < 0 ? (p.braceStop ? 1 : 0) : 1 - ease01((t - .10) / .10)) * Math.min(1, .35 + .65 * k);
+}
+function bracePush(p){
+  const k = braced(p), t = p.braceT; if (!k || t < .1) return 0;
+  return k * ease01((t - .1) / .06) * (1 - ease01((t - .42) / .2));
+}
+function readBrace(p, dt){
+  if ((p.braceT ?? 9) < 9) p.braceT = Math.min(9, p.braceT + dt);
+  const coming = state === 'rally' && ball && bounces === 1 && lastHitter && lastHitter.team !== p.team && p.st > .5 && !ball.rolling;
+  if (!coming) { if (p.braceT < 0) p.braceT = 9; return; }
+  const T = contactIn(p);
+  if (p.braceT < 0) { // 打点までの時間は、減速に合わせて読み直す
+    if (T !== null && T < BRACE_AT + .1) p.braceT = Math.min(p.braceT + dt * .5, Math.max(p.braceT - dt, -T));
+  } else if (T === null || T > BRACE_AT || T < .05 || p.braceHit === rallyHits || p.akPlanned || (p.jumpT ?? 9) < .9 || (p.fallT ?? 9) < FALL_T || Math.abs(p.y) < 5) return;
+  const t = T ?? 0, bx = ball.x + ball.vx * t, side = p.braceT < 0 ? p.braceDir : Math.sign(bx - p.x) || 1;
+  const v = (p.mvx || 0) * side, room = (bx - p.x) * side, stop = v > 0 ? v * v / (2 * DEC * 1.2) : 0;
+  if (!(p.braceT < 0)) {
+    const height = ball.z + ball.vz * t - flightG(ball) * t * t / 2, across = Math.abs(p.mvx || 0) / Math.max(.6, Math.hypot(p.mvx || 0, p.mvy || 0));
+    if (height > 2 || height < .1 || room < .15) return;
+    const edge = ease01((Math.abs(p.x) - .8) / 2.4), fast = ease01((v - 1.3 + .5 * edge) / (2.2 - .7 * edge)) * ease01((across - .45) / .35), far = ease01((room - Math.max(0, v) * t * .6 - .95 + .1 * edge) / .4);
+    const k = Math.max(fast * (.72 + .28 * edge), far * .85);
+    if (k < .22) return;
+    p.braceHit = rallyHits; p.braceT = -t; p.braceK = k; p.braceDir = side; p.braceStop = false;
+  }
+  // 体が止まる位置からラケットが楽に届くなら、もう止まり始める。まだ遠ければ走り続ける
+  const left = room - stop, reach = returnRadius(p);
+  if (left < .92 || (t < .13 && left < .76 * reach)) p.braceStop = true;
 }
 function movePlayer(p, tx, ty, dt, spd){
   const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
@@ -37,6 +75,7 @@ function update(dt){
   if (msgTimer > 0 && msgTimer < 900) { msgTimer -= dt; if (msgTimer <= 0 && state !== 'serve') msgEl.textContent = ''; }
   if (state === 'menu' || state === 'over') { if (state === 'over' && serveRequest && online) { serveRequest = false; if (online) netClose(); state = 'menu'; menu.classList.remove('hidden'); msgEl.textContent = ''; } serveRequest = false; return; }
 
+  for (const p of players) readBrace(p, dt);
   // 人が操作する選手（この端末の自分＋オンラインの仲間・相手）
   if (human) { human.inp = toWorldInput(localInput(), human.team, touch); if (serveRequest) human.serveReq = true; }
   const hs0 = 4.25;
