@@ -127,43 +127,35 @@ function playBounce(speed = 14, at = null){
   if (on !== 'hard') { const r = noise(a), h = a.createBiquadFilter(), g = a.createGain(); h.type = 'highpass'; h.frequency.value = on === 'clay' ? 2600 : 1800; env(a, g, t, .06 * v, on === 'clay' ? .07 : .045); r.connect(h); h.connect(g); g.connect(o); r.start(t, Math.random() * .1); r.stop(t + .09); }
 }
 
-// ---- 観客の声と拍手。何十人分の声・手拍子を計算で作り、繰り返し流す ----
+// ---- 観客の声と拍手。大勢のざわめきと手拍子を計算で作り、繰り返し流す ----
 const arena = { made: 0, beds: {}, level: {}, on: false };
-const VOWEL = [[700, 1150, 2500], [450, 900, 2400], [480, 1750, 2500], [330, 2100, 2800], [360, 800, 2300], [600, 1050, 2400]];
-// Voices: a buzzing source through three resonances, cut into syllables. Wraps around so it loops.
-function addVoice(d, rate, o){
-  const N = d.length, dt = 1 / rate; let at = o.start * rate | 0, spent = 0;
-  while (spent < o.span) {
-    const len = o.len[0] + Math.random() * (o.len[1] - o.len[0]), n = len * rate | 0, vow = VOWEL[o.vowel ?? (Math.random() * VOWEL.length | 0)];
-    const f0 = o.pitch * (.88 + .24 * Math.random()), size = o.size, r = vow.map((f, i) => { const w = 2 * Math.PI * f * size * dt, k = Math.exp(-Math.PI * [90, 110, 170][i] * dt); return [2 * k * Math.cos(w), -k * k, (1 - k) * [1, .7, .35][i]]; });
-    const y1 = [0, 0, 0], y2 = [0, 0, 0]; let ph = Math.random();
-    for (let i = 0; i < n; i++) {
-      const u = i / n; ph += f0 * (1 + o.glide * (u - .4)) * dt; if (ph > 1) ph -= 1;
-      const src = (ph < .35 ? ph * 5.7 - 1 : 1 - (ph - .35) * 3.08) + (Math.random() - .5) * o.air; let s = 0;
-      for (let j = 0; j < 3; j++) { const y = src * r[j][2] + r[j][0] * y1[j] + r[j][1] * y2[j]; y2[j] = y1[j]; y1[j] = y; s += y; }
-      d[(at + i) % N] += s * Math.min(1, u / o.rise) * Math.min(1, (1 - u) / o.fall) * o.gain;
-    }
-    const gap = o.gap[0] + Math.random() * (o.gap[1] - o.gap[0]) + (Math.random() < o.pause ? .5 + Math.random() : 0);
-    at = (at + n + (gap * rate | 0)) % N; spent += len + gap;
+// 遠くの大勢の声：音程のある声は作らず、息のような短いざわめきを何百も重ねる（1人ずつの声は聞き分けられない）
+function addMurmur(d, rate, o){
+  const N = d.length;
+  for (let k = 0; k < o.count; k++) {
+    const f = o.low * Math.pow(o.high / o.low, Math.random()), len = o.len[0] + Math.random() * (o.len[1] - o.len[0]), n = len * rate | 0, at = Math.random() * N | 0;
+    const w = 2 * Math.PI * f / rate, r = Math.exp(-Math.PI * f * o.wide / rate), c1 = 2 * r * Math.cos(w), c2 = -r * r, gain = (.35 + .65 * Math.random()) * (1 - r) * Math.pow(o.low / f, .5);
+    let y1 = 0, y2 = 0;
+    for (let i = 0; i < n; i++) { const y = Math.random() * 2 - 1 + c1 * y1 + c2 * y2; y2 = y1; y1 = y; const e = Math.sin(Math.PI * i / n); d[(at + i) % N] += y * e * e * gain; }
   }
 }
 function evenOut(d, peak){ let m = 0, sum = 0; for (const v of d) { m = Math.max(m, Math.abs(v)); sum += v * v; } const k = peak / Math.max(.001, Math.sqrt(sum / d.length)); for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k); }
 const ARENA_JOBS = [
   a => { arena.beds.talk = a.createBuffer(1, 22050 * 6, 22050); },
-  ...Array.from({ length: 9 }, () => a => { const d = arena.beds.talk.getChannelData(0); for (let i = 0; i < 4; i++) { const woman = Math.random() < .5; addVoice(d, 22050, { start: Math.random() * 6, span: 5, len: [.09, .24], gap: [.02, .09], pause: .16, pitch: woman ? 215 : 118, size: woman ? 1.16 : 1, glide: -.25, air: .3, rise: .18, fall: .35, gain: .3 + .7 * Math.random() ** 2 }); } }),
-  () => evenOut(arena.beds.talk.getChannelData(0), .16),
-  a => { // 拍手：1人ずつ音色と速さが違う
-    const b = arena.beds.clap = a.createBuffer(1, 22050 * 4, 22050), d = b.getChannelData(0), N = d.length;
-    for (let p = 0; p < 95; p++) {
-      const rate = 3.3 + Math.random() * 2, f = 700 + 1700 * Math.random(), w = 2 * Math.PI * f / 22050, k = .955 + .025 * Math.random(), c1 = 2 * k * Math.cos(w), c2 = -k * k, near = .25 + Math.random() ** 3;
-      for (let t = Math.random() / rate; t < 4; t += (1 / rate) * (.93 + .14 * Math.random())) { const s = t * 22050 | 0, g = near * (.7 + .3 * Math.random()); let y1 = 0, y2 = 0; for (let i = 0; i < 520; i++) { const y = (Math.random() - .5) * Math.exp(-i / 34) + c1 * y1 + c2 * y2; y2 = y1; y1 = y; d[(s + i) % N] += y * g; } }
+  ...Array.from({ length: 6 }, () => () => addMurmur(arena.beds.talk.getChannelData(0), 22050, { count: 110, low: 230, high: 950, wide: .7, len: [.12, .5] })),
+  () => evenOut(arena.beds.talk.getChannelData(0), .13),
+  a => { arena.beds.clap = a.createBuffer(1, 22050 * 5, 22050); },
+  ...Array.from({ length: 6 }, () => () => { // 拍手：大勢が、それぞれ不ぞろいにたたく短い音
+    const d = arena.beds.clap.getChannelData(0), N = d.length;
+    for (let p = 0; p < 55; p++) {
+      const pace = 3 + Math.random() * 2.4, w = 2 * Math.PI * (850 + 1300 * Math.random()) / 22050, k = .86 + .05 * Math.random(), c1 = 2 * k * Math.cos(w), c2 = -k * k, near = .2 + .8 * Math.random() ** 2;
+      for (let t = Math.random() / pace; t < 5; t += (.72 + .56 * Math.random()) / pace) { const s = t * 22050 | 0, g = near * (.5 + .5 * Math.random()); let y1 = 0, y2 = 0; for (let i = 0; i < 260; i++) { const y = (Math.random() - .5) * Math.exp(-i / 48) + c1 * y1 + c2 * y2; y2 = y1; y1 = y; d[(s + i) % N] += y * g; } }
     }
-    evenOut(d, .17);
-  },
+  }),
+  () => evenOut(arena.beds.clap.getChannelData(0), .14),
   a => { arena.beds.cheer = a.createBuffer(1, 22050 * 5, 22050); },
-  ...Array.from({ length: 6 }, () => a => { const d = arena.beds.cheer.getChannelData(0); for (let i = 0; i < 5; i++) { const woman = Math.random() < .5; addVoice(d, 22050, { start: Math.random() * 5, span: 4, vowel: Math.random() < .6 ? 0 : 5, len: [.5, 1.3], gap: [.1, .6], pause: .2, pitch: woman ? 390 : 235, size: woman ? 1.18 : 1.05, glide: -.2, air: .5, rise: .12, fall: .45, gain: .3 + .7 * Math.random() }); } }),
-  () => evenOut(arena.beds.cheer.getChannelData(0), .15),
-  a => { const b = arena.beds.ooh = a.createBuffer(1, 22050 * 1.7 | 0, 22050), d = b.getChannelData(0); for (let i = 0; i < 26; i++) { const woman = Math.random() < .5, len = .8 + .55 * Math.random(); addVoice(d, 22050, { start: Math.random() * .16, span: .1, vowel: Math.random() < .7 ? 4 : 1, len: [len, len], gap: [9, 9], pause: 0, pitch: woman ? 300 : 165, size: woman ? 1.15 : 1, glide: -.45, air: .5, rise: .16, fall: .6, gain: .4 + .6 * Math.random() }); } evenOut(d, .15); }
+  ...Array.from({ length: 6 }, () => () => addMurmur(arena.beds.cheer.getChannelData(0), 22050, { count: 60, low: 420, high: 1900, wide: .8, len: [.5, 1.4] })),
+  () => evenOut(arena.beds.cheer.getChannelData(0), .13),
 ];
 // 重い計算は少しずつ。準備ができしだい会場の音が始まる
 function makeArena(){
@@ -191,16 +183,11 @@ function soundArena(){
   const t = a.currentTime, set = (name, v, time) => arena.level[name].gain.setTargetAtTime(v, t, time);
   if (!playing || document.hidden) { set('talk', 0, .3); set('clap', 0, .3); set('cheer', 0, .3); return; }
   const e = crowd.energy || 0, quiet = state === 'serve' ? (tossing ? .1 : .3) : state === 'rally' ? .16 + Math.min(.3, Math.max(0, rallyHits - 5) * .035) : .85;
-  set('talk', .24 * Math.max(quiet, e), state === 'dead' ? .35 : .6);
+  set('talk', .20 * Math.max(quiet, e), state === 'dead' ? .35 : .6);
   set('clap', .4 * Math.pow(e, 1.25), e > .1 ? .16 : .45);
-  set('cheer', .34 * Math.max(0, e - .38) * 1.6, e > .1 ? .14 : .4);
-}
-function playVoice(name, gain, rate = 1){
-  const a = actx; if (!a || a.state !== 'running' || !arena.bus) return;
-  const n = a.createBufferSource(), g = a.createGain(); n.buffer = arena.beds[name]; n.playbackRate.value = rate; g.gain.value = gain; n.connect(g); g.connect(arena.bus); n.start();
+  set('cheer', .30 * Math.max(0, e - .38) * 1.6, e > .1 ? .14 : .4);
 }
 // 点が入ったとき。miss はミスで決まった点（ため息）
 function playCrowd(mine, power = .6, miss = false){
   crowdReact(Math.max(power, .2));
-  playVoice('ooh', (miss ? .5 : .3) * (.5 + .5 * power), miss ? .93 : 1.12);
 }
