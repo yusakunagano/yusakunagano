@@ -1,11 +1,8 @@
 // Blenderで作った小物（観客・線審・ボールパーソン・看板・ネット・ボール・髪型）
-const STAFF = { people: [] }; let PROPS = null;
+let PROPS = null;
 
 function applyProps(){
   const o = n => PROPS.getObjectByName(n), geoOf = n => { let g = null; o(n).traverse(m => { if (m.isMesh && !g) g = m.geometry; }); return g; };
-  for (const P of STAFF.people) { const src = o(P.kind === 'judge' ? 'Judge' : 'Kid').clone(); src.traverse(m => { if (!m.isMesh) return; m.castShadow = true;
-      m.material = { Top: P.top, Low: P.low, Skin: P.sk, Cap: P.kind === 'judge' ? M('#e8e2d0') : P.top, Chair: M('#3a3f45'), Shoe: M('#f2f2f2') }[m.material.name] || m.material; });
-    while (P.g.children.length) P.g.remove(P.g.children[0]); P.g.add(src); }
   { const nt = o('Net').clone(); nt.material = new THREE.MeshStandardMaterial({ map: NET_TEX, transparent: true, side: THREE.DoubleSide, alphaTest: 0.05, color: '#222' }); nt.castShadow = true;
     const nf = o('NetFrame').clone(); nf.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material = m.material.name === 'Tape' ? M('#ffffff') : M('#2f4f3a', { metalness: 0.4, roughness: 0.4 }); } });
     scene.remove(netOld); scene.add(nt, nf); }
@@ -84,25 +81,14 @@ function applyProps(){
   });
   scene.add(seats);
   buildCrowd(groups);
-  // コートのまわりの人：線審（いすに座る）とボールパーソン（しゃがむ）
-  { const skinC = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-    const person = (x, z, kind) => { const g = new THREE.Group(), sk = M(skinC[(Math.random() * 5) | 0]);
-      const judge = kind === 'judge', top = M(judge ? '#26355a' : '#4b3a7a'), low = M(judge ? '#e8e2d0' : '#2b2b33');
-      if (judge) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), M('#3a3f45')); ch.position.y = 0.22; g.add(ch); }
-      const hy = judge ? 0.45 : 0.0; // 座る／しゃがむ
-      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.42), low); legs.position.set(0, hy + 0.08 + (judge ? 0 : 0.18), -0.12); g.add(legs);
-      if (judge) { const shin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.45, 0.14), low); shin.position.set(0, 0.22, -0.32); g.add(shin); }
-      else { const shin = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.14), low); shin.position.set(0, 0.15, -0.28); g.add(shin); }
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.5, 0.24), top); body.position.set(0, hy + 0.42 + (judge ? 0 : 0.12), judge ? 0 : -0.06); body.rotation.x = judge ? 0 : -0.35; g.add(body);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), sk); head.position.set(0, hy + 0.8 + (judge ? 0 : 0.08), judge ? 0 : -0.16); g.add(head);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), judge ? M('#e8e2d0') : top); cap.position.copy(head.position).add(new V3(0, 0.02, 0)); g.add(cap);
-      g.traverse(m => { if (m.isMesh) m.castShadow = true; });
-      g.position.set(x, 0, z); g.lookAt(x === 0 ? 0 : x * 0.2, 0, z === 0 ? 0 : z * 0.2); g.rotateY(Math.PI); scene.add(g); STAFF.people.push({ g, kind, top, low, sk }); };
+  // コートのまわりの人：線審（いすに座る）とボールパーソン（ひざをつく・立つ）
+  { const person = (x, z, kind) => { const g = staffPerson(kind); g.position.set(x, 0, z);
+      g.lookAt(x === 0 ? 0 : x * 0.2, 0, z === 0 ? 0 : z * 0.2); g.rotateY(Math.PI); scene.add(g); };
     const sxp = sideX - 0.55, bzp = -backZ - 0.9;
     for (const sz of [-1, 1]) {
       person(-sxp, sz * (HL - 0.5), 'judge'); person(-sxp, sz * SL, 'judge'); person(sxp, sz * (HL - 0.5), 'judge'); // 横の線審（右側は審判台があるのでネット寄りは置かない）
       person(sz * 2.6, sz * bzp, 'judge'); person(-sz * 4.6, sz * bzp, 'judge'); // 後ろの線審
-      person(sz * 6.2, sz * (bzp + 0.2), 'kid'); person(-sz * 6.2, sz * (bzp + 0.2), 'kid'); // 後ろの角のボールパーソン
+      person(sz * 6.2, sz * (bzp + 0.2), 'runner'); person(-sz * 6.2, sz * (bzp + 0.2), 'runner'); // 後ろの角のボールパーソン（手を後ろで組んで立つ）
     }
     person(-(DW + 0.9), 0.0, 'kid'); person(DW + 0.9, -0.9, 'kid'); // ネットぎわのボールパーソン
   }

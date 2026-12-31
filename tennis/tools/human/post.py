@@ -58,17 +58,76 @@ def ao(parts,rays=56,dist=.45,seed=3):
                 if e[0] is not None:h+=1-.75*(e[3]/dist)
             out[i]=h/rays
         A,_=C.adj(len(out),p['f']);out=.5*out+.5*(A@out);p['ao']=1-out
+CROTCH=.785
+def part_legs(v,f,body):
+    """The simulated shorts are one tube below the crotch. Cut them down the middle, wrap each half around its thigh and sew the inside seam."""
+    import bmesh
+    ob=C.mesh('sh',v,f);bm=bmesh.new();bm.from_mesh(ob.data) # Blender's z is the game's height, -y the game's z
+    geom=set(q for q in bm.faces if min(p.co.z for p in q.verts)<CROTCH)
+    for q in list(geom):
+        if isinstance(q,bmesh.types.BMFace):geom.update(q.edges);geom.update(q.verts)
+    bmesh.ops.bisect_plane(bm,geom=list(geom),plane_co=(0,0,0),plane_no=(1,0,0),dist=1e-5)
+    seam=[e for e in bm.edges if all(abs(p.co.x)<2e-5 and p.co.z<CROTCH for p in e.verts)]
+    top=[max((p for e in seam for p in e.verts if w*p.co.y>0),key=lambda p:p.co.z) for w in(1,-1)]
+    bmesh.ops.split_edges(bm,edges=seam)
+    chain={}
+    for e in bm.edges:
+        if len(e.link_faces)==1 and all(abs(p.co.x)<2e-5 and p.co.z<=CROTCH for p in e.verts):
+            s=1 if sum(p.co.x for p in e.link_faces[0].verts)>0 else -1
+            for p in e.verts:chain.setdefault((s,1 if p.co.y>0 else -1),set()).add(p)
+    sewn=[]
+    for s in(1,-1):
+        A,B=[sorted(chain[s,w],key=lambda p:-p.co.z) for w in(1,-1)];i=j=0
+        while i<len(A)-1 or j<len(B)-1:
+            if j==len(B)-1 or i<len(A)-1 and A[i+1].co.z>=B[j+1].co.z:t=(A[i],A[i+1],B[j]);i+=1
+            else:t=(A[i],B[j+1],B[j]);j+=1
+            sewn.append(bm.faces.new(t if s>0 else t[::-1]))
+    side={}
+    for q in bm.faces:
+        s=np.sign(sum(p.co.x for p in q.verts))
+        for p in q.verts:
+            if p.co.z<CROTCH and abs(p.co.x)>2e-5:side[p]=s
+    for (s,_),c in chain.items():
+        for p in c:side[p]=s
+    seamv=set(p for c in chain.values() for p in c);bm.verts.index_update()
+    low={s:np.array([[p.co.x,p.co.z,-p.co.y] for p,t in side.items() if t==s]) for s in(1,-1)};new={}
+    for p,s in side.items():
+        x,y,z=p.co.x,p.co.z,-p.co.y;k=ss(CROTCH-y,0,.06)
+        r=body[(s*body[:,0]>0)&(abs(body[:,1]-y)<.016)];ring=low[s][abs(low[s][:,1]-y)<.012]
+        inner=max(.004,(s*r[:,0]).min()-.007);cx=.105;x*=s
+        if x<cx:
+            t=math.pi/2*(1-max(0,x)/cx);zc=(ring[:,2].min()+ring[:,2].max())/2
+            x,z=x*(1-k)+(cx-(cx-inner)*math.sin(t))*k,z*(1-k)+(zc+(z-zc)*math.cos(t))*k
+        new[p]=(s*x,-z,y)
+    for p,q in new.items():p.co=q
+    for s in(1,-1):bmesh.ops.remove_doubles(bm,verts=[p for p in seamv if p.is_valid and side.get(p)==s],dist=.0045)
+    for _ in range(3):
+        long=[e for e in set(e for q in sewn if q.is_valid for e in q.edges) if e.calc_length()>.03 and len(e.link_faces)>1]
+        if not long:break
+        r=bmesh.ops.subdivide_edges(bm,edges=long,cuts=1);bmesh.ops.triangulate(bm,faces=[q for q in bm.faces if len(q.verts)>4]);sewn=[q for q in r['geom'] if isinstance(q,bmesh.types.BMFace) and q.is_valid]+[q for q in sewn if q.is_valid]
+    bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
+    far=max(bm.faces,key=lambda q:q.calc_center_median().x)
+    if far.normal.x<0:bmesh.ops.reverse_faces(bm,faces=bm.faces)
+    bm.to_mesh(ob.data);bm.free();v=C.back(ob);f=C.faces(ob);o=v.copy()
+    leg=np.where(v[:,1]<CROTCH,np.sign(v[:,0]),0)
+    be=C.boundary(f);edge=np.zeros(len(o),bool);edge[np.unique(np.array(be))]=True;A,_=C.adj(len(o),f)
+    print('open edges',len(be));near_seam=1-ss(abs(v[:,0]),.05,.09);w=(np.where(v[:,1]<CROTCH+.03,near_seam,0)*~edge)[:,None]
+    for _ in range(8):o=o*(1-.6*w)+(A@o)*.6*w
+    return o,f,leg
 def export(sex):
     d,g=pickle.load(open(SP+sex+'.pkl','rb'));import dress;d['radial']=dress.fit.fit(*dress.KIND[sex]['body'])['radial'];o=dict(male=(.40,.672),female=(.15,.75))[sex]
     look.scene();v=d['v'][:13380];J=d['J'];nm=d['names'];W=d['W'][:13380];N=len(nm);ix={n:i for i,n in enumerate(nm)}
     bf=[q for q,k in zip(d['f'],d['g']) if k=='body'];tree=cKDTree(v)
     armw=sum(W[:,ix[b+s]] for b in('delt','uarm','farm','wris') for s in'RL')
+    def collar(p,w):
+        """The throat and the collar around it bend by one and the same rule, so that the skin never folds over the edge of the shirt."""
+        w=w.copy();a,b=ix['chest'],ix['neck'];t=w[:,a]+w[:,b];m=ss(p[:,1]+.25*np.minimum(0,p[:,2]-nz),1.36,1.54);w[:,b]=t*m;w[:,a]=t*(1-m);return w
     parts=[]
     # ---- skin -------------------------------------------------------------
     c=np.array([v[list(q)].mean(0) for q in bf]);aw=np.array([armw[list(q)].mean() for q in bf]);keep=np.zeros(len(bf),bool)
     nz=(lambda q:(q[:,2].min()+q[:,2].max())/2)(v[(abs(v[:,1]-1.425)<.01)&(abs(v[:,0])<.1)])
     ring=lambda p:np.hypot(p[:,0]/dress.KIND[sex]['neck'][0],(p[:,2]-nz+.010)/dress.KIND[sex]['neck'][1])
-    neck=(ring(c)<2.0)&(c[:,1]>1.24)&(c[:,1]<1.535)&~((c[:,2]<-.030)&(c[:,1]>1.50))&(aw<.05);keep|=neck
+    neck=(ring(c)<2.0)&(c[:,1]>1.24)&(c[:,1]<1.535)&~((c[:,2]<-.030)&(c[:,1]>1.50))&(aw<.45)&(abs(c[:,0])<.175);keep|=neck
     for s,G in((1,'R'),(-1,'L')):
         a,b,w=J['sho'+G],J['elb'+G],J['wri'+G];t=((c-a)@(b-a))/((b-a)@(b-a));u=((c-b)@(w-b))/((w-b)@(w-b))
         keep|=(aw>.5)&(s*c[:,0]>.1)&(t>o[0])&(u<.985)
@@ -79,12 +138,13 @@ def export(sex):
     # normals come from the subdivided surface, the count from the base mesh
     hv,hf=subdiv(sv,sf);hn=normals(hv,hf);n=hn[cKDTree(hv).query(sv)[1]]
     # tuck covered skin away from the cloth, and the throat under the jaw
-    sl=dict(male=.60,female=.36)[sex];hide=ss(ring(sv),1.06,1.25)*(sv[:,1]>1.27)*(sv[:,1]<1.47)*(abs(sv[:,0])<.2)*.008
+    sl=dict(male=.60,female=.36)[sex];hide=ss(ring(sv),1.0,1.16)*(sv[:,1]>1.27)*(sv[:,1]<1.47)*(abs(sv[:,0])<.2)*.013
+    sw=collar(sv,sw)
     for s_,G in((1,'R'),(-1,'L')):
         a,b=J['sho'+G],J['elb'+G];t=((sv-a)@(b-a))/((b-a)@(b-a));hide=np.maximum(hide,(s_*sv[:,0]>.2)*(sv[:,1]>1.0)*ss(sl-t,.02,.12)*.006)
     hide=np.maximum(hide,(sv[:,1]<.9)*ss(sv[:,1],dict(male=.60,female=.67)[sex],dict(male=.66,female=.74)[sex])*.008)
-    sv=sv-n*hide[:,None];k=ss(sv[:,1],1.43,1.49);xl=.066-.012*k;sv[:,0]=np.where(k>0,np.clip(sv[:,0],-xl,xl),sv[:,0])
-    zf=-.056+.012*k;sv[:,2]=np.where(sv[:,1]>1.425,np.maximum(sv[:,2],zf),sv[:,2]);sv[:,2]+=.004*k
+    sv=sv-n*hide[:,None];k=ss(sv[:,1],1.43,1.49);xl=.066-.012*k;j=ss(sv[:,1],1.44,1.505);sv[:,0]+=(np.clip(sv[:,0],-xl,xl)-sv[:,0])*j
+    zf=-.056+.012*k;sv[:,2]+=(np.maximum(sv[:,2],zf)-sv[:,2])*ss(sv[:,1],1.41,1.45);sv[:,2]+=.004*k
     A,_=C.adj(len(sv),sf);curv=((A@sv-sv)*n).sum(1)
     for _ in range(2):curv=A@curv
     parts.append(dict(name='Skin',v=sv,f=sf,W=sw,n=n,curv=curv))
@@ -109,6 +169,15 @@ def export(sex):
     # ---- cloth ------------------------------------------------------------
     for name,count in(('Shorts',2900 if sex=='male' else 3360),('Shirt',4700)):
         gv,gf=g[name.lower()];gv=np.array(gv)
+        if name=='Shorts' and sex=='male':gv,gf,leg=part_legs(gv,gf,v)
+        if name=='Shirt':
+            # press the collar flat: the simulation leaves its cut edge crumpled
+            be=np.array(C.boundary(gf));e=np.unique(be);cu=e[(gv[e][:,1]>1.25)&(abs(gv[e][:,0])<.17)];on=np.zeros(len(gv),bool);on[cu]=True
+            A1,_=C.adj(len(gv),gf);A2,_=C.adj(len(gv),[tuple(x) for x in be if on[x[0]]]);w=(1-ss(cKDTree(gv[cu]).query(gv)[0],.006,.035))[:,None]
+            for _ in range(24):
+                q=A1@gv;q[on]=(A2@gv)[on];gv=gv+(q-gv)*w*.5
+                q=A1@gv;q[on]=(A2@gv)[on];gv=gv-(q-gv)*w*.51
+            gv=gv+normals(gv,gf)*.0015*w
         gw=near(tree,W,gv,8)
         for G in'RL':
             if name=='Shirt':
@@ -117,7 +186,6 @@ def export(sex):
                 gw[:,ix['uarm'+G]]+=gw[:,ix['farm'+G]]+gw[:,ix['wris'+G]];gw[:,ix['farm'+G]]=gw[:,ix['wris'+G]]=0
             else:
                 gw[:,ix['thigh'+G]]+=gw[:,ix['shin'+G]];gw[:,ix['shin'+G]]=0
-        gw[:,ix['chest']]+=gw[:,ix['neck']];gw[:,ix['neck']]=0
         A,_=C.adj(len(gv),gf)
         if name=='Shirt' and sex=='male':
             # below the waist the shirt moves exactly with the shorts under it
@@ -127,9 +195,19 @@ def export(sex):
             z=t*(.42+.18*side+.36*front);gw[:,ix['hips']]=1-z
             for s,G in((1,'R'),(-1,'L')):gw[:,ix['thigh'+G]]=z*(.5+.5*np.sign(s*gv[:,0])*side)
         for _ in range(6 if name=='Shorts' else 12):gw=.4*gw+.6*(A@gw)
+        gw=collar(gv,gw)
+        if name=='Shorts' and sex=='male':
+            # each leg of the shorts follows its own thigh, so they part when the legs do
+            total=gw[:,ix['thighR']]+gw[:,ix['thighL']]
+            for _ in range(3):
+                k=ss(CROTCH+.01-gv[:,1],0,.05)*(leg!=0)
+                for s,G in((1,'R'),(-1,'L')):gw[:,ix['thigh'+G]]=gw[:,ix['thigh'+G]]*(1-k)+total*k*(leg==s)
+                gw=.6*gw+.4*(A@gw)
         if name=='Shorts':shorts=(cKDTree(gv),gw.copy())
         hn=normals(gv,gf);dv,df=(gv,gf) if name=='Shorts' and sex=='female' else decimate(gv,gf,count)
-        dw=near(cKDTree(gv),gw,dv,4);dn=near(cKDTree(gv),hn,dv,4);dn/=np.linalg.norm(dn,axis=1)[:,None]
+        # look neighbours up with the legs held apart, so that the inside seams never borrow from each other
+        apart=(lambda p:p+np.stack([np.sign(p[:,0])*np.clip((CROTCH-p[:,1])*4,0,1),0*p[:,0],0*p[:,0]],1)) if name=='Shorts' and sex=='male' else (lambda p:p)
+        t4=cKDTree(apart(gv));dw=near(t4,gw,apart(dv),4);dn=near(t4,hn,apart(dv),4);dn/=np.linalg.norm(dn,axis=1)[:,None]
         be=C.boundary(df);_,lab=C.sp.csgraph.connected_components(C.adj(len(dv),[tuple(e) for e in be])[1]);bv=np.unique(np.array(be))
         dist=np.full(len(dv),.06);kindv=np.zeros(len(dv),int)
         for l in np.unique(lab[bv]):

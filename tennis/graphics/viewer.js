@@ -2,11 +2,11 @@
 const vw = { az: 0.6, el: 0.25, dist: 5.5, act: 'ready', t: 0, speed: 1, loop: true, ph: 0, drag: null };
 const VW_ACTS = [
   ['receive','リターン待ち'], ['ready', '構え（後ろ）'], ['net', '構え（ネット前）'], ['runR', '右へ走る'], ['runL', '左へ走る'], ['runF', '前へ走る'],
-  ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['footwork','切り返し'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fslow','フォア・低い球'], ['fshigh','フォア・高い球'], ['bslow','バック・低い球'], ['bshigh','バック・高い球'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォア・ミドル'], ['fvlow','フォア・ロー'], ['fvhigh','フォア・ハイ'], ['bv', 'バックボレー'], ['bvlow','バック・ロー'], ['bvhigh','バック・ハイ'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
+  ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['footwork','切り返し（左右）'], ['footback','切り返し（前後）'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fslow','フォア・低い球'], ['fshigh','フォア・高い球'], ['bslow','バック・低い球'], ['bshigh','バック・高い球'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォア・ミドル'], ['fvlow','フォア・ロー'], ['fvhigh','フォア・ハイ'], ['bv', 'バックボレー'], ['bvlow','バック・ロー'], ['bvhigh','バック・ハイ'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
   ['sm', 'スマッシュ'], ['jk', 'エアK'], ['bjk', 'ジャンプバック'], ['serveF', 'フラットサーブ'], ['serveS', 'スライスサーブ'], ['serveK', 'キックサーブ'],
   ['reach', 'ギリギリで返す'], ['whiff', '届かない（空振り）'], ['fall', '転ぶ'],
 ];
-const VW_LEN = { rhythm:2.42, miss:2.1,rim:2.85, receive:3, footwork:4.8, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fslow:1.8, fshigh:1.8, bslow:1.8, bshigh:1.8, fvhigh:1.6, bvlow:1.6, bvhigh:1.6, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
+const VW_LEN = { rhythm:2.42, miss:2.1,rim:2.85, receive:3, footwork:3.6, footback:3.6, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fslow:1.8, fshigh:1.8, bslow:1.8, bshigh:1.8, fvhigh:1.6, bvlow:1.6, bvhigh:1.6, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
 function viewerSetup(){
   document.getElementById('menu').classList.add('hidden');
   hud.classList.add('hidden');
@@ -263,11 +263,15 @@ function viewerUpdate(dt){
     case 'receive': state='serve'; break;
     case 'runL': case 'runR': case 'runF': case 'side':
     case 'rhythm':
-    case 'footwork': {
+    case 'footwork': case 'footback': {
       const x=p.x,z=p.y;
-      if(a==='rhythm'||a==='footwork'){
-        const target=a==='rhythm'?(t<.18?0:t<.96?1.48:0):t<.34?0:t<1.39?1.85:t<2.91?-1.85:t<3.62?-.82:0;
-        movePlayer(p,target,HL-2,dt,3.3);
+      if(a==='footback'){
+        accelerate(p,0,(t<.3?0:t<.98?-1:t<2.06?1:t<2.72?-1:0)*3.9,dt);
+      }else if(a==='footwork'){
+        accelerate(p,(t<.3?0:t<.98?1:t<2.06?-1:t<2.72?1:0)*3.9,0,dt);
+      }else if(a==='rhythm'){
+        const target=t<.18?0:t<.96?1.48:0;
+        movePlayer(p,target,HL-2,dt,3.8);
       }else{
         // Match acceleration, braking and changes of direction in live play.
         const v=t<.12||t>1.53?0:a==='side'?1.65:3.3;
@@ -325,7 +329,7 @@ function viewerUpdate(dt){
       break;
     }
   }
-  if (!a.startsWith('run') && a !== 'side' && a !== 'footwork' && a !== 'rhythm') { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
+  if (!a.startsWith('run') && a !== 'side' && a !== 'footwork' && a !== 'footback' && a !== 'rhythm') { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
 }
 function viewerCamera(){
   if(vw.portrait && human){

@@ -43,7 +43,9 @@ def posed(v,W,ix,J,P):
         U=arc(b-a,E-A);F=arc(w-b,t-E)
         M['delt'+S]=(arc(b-a,unit(E-A)*.75+unit(b-a)*.25),a,A);M['uarm'+S]=(U,a,A);M['farm'+S]=(F,b,E);M['wris'+S]=(F,b,E)
         h,q,f=J['hip'+S],J['kne'+S],J['ank'+S];H=at(h)
-        if stand:
+        if 'thigh' in P:
+            Rt=arc(q-h,P['thigh'][k]);Q=H+Rt@(q-h);M['thigh'+S]=(Rt,h,H);M['shin'+S]=(arc(f-q,P['shin'][k]),q,Q)
+        elif stand:
             for n in('thigh','shin'):M[n+S]=(np.eye(3),h,H)
         else:
             Rt=arc(q-h,[s*.24,-.10,-1]);Q=H+Rt@(q-h);M['thigh'+S]=(Rt,h,H);M['shin'+S]=(arc(f-q,[s*.02,-1,.10]),q,Q)
@@ -76,7 +78,7 @@ def shoot(yaw,mid,wide,px):
     a=math.radians(yaw);c.location=(math.sin(a)*4,math.cos(a)*4,mid+.15);c.rotation_euler=(math.radians(90-2.1),0,math.pi-a)
     bpy.data.objects['key'].rotation_euler=(math.radians(38),0,math.pi-a+.55)
     s.render.filepath=SP+'cell.png';bpy.ops.render.render(write_still=True);im=Image.open(SP+'cell.png').convert('RGBA');im.load();return im
-def body(sex):
+def body(sex,bare=1.38):
     d,g=pickle.load(open(SP+sex+'.pkl','rb'));v=d['v'][:N];W=d['W'][:N];nm=d['names'];ix={n:i for i,n in enumerate(nm)}
     f=[tuple(q) for q,k in zip(d['f'],d['g']) if k=='body'];tree=cKDTree(v)
     n=C.normals(v,f) if hasattr(C,'normals') else normals(v,f)
@@ -87,7 +89,7 @@ def body(sex):
     low=(fl>.5)&(c[:,1]>.085);shoe=(fl>.5)&(c[:,1]<=.085)
     t=np.array([max(((c[i]-d['J']['elb'+S])@(d['J']['wri'+S]-d['J']['elb'+S]))/((d['J']['wri'+S]-d['J']['elb'+S])@(d['J']['wri'+S]-d['J']['elb'+S])) for S in(('R',)if c[i,0]>0 else('L',))) for i in range(len(f))])
     long=(fa>.4)&(t<.93) if sex=='female' else np.zeros(len(f),bool)
-    skin=~low&~shoe&~fh&~long&(fa+(c[:,1]>1.38)>.4)
+    skin=~low&~shoe&~fh&~long&(fa+(c[:,1]>bare)>.4)
     pick=lambda k:[q for q,z in zip(f,k) if z]
     loose=.012+.010*np.sin(v[:,1]*41+v[:,0]*17)*.4
     parts.append(('G',v,pick(skin),W));parts.append(('B',v+n*loose[:,None],pick(low),W));parts.append(('BK',v+n*.006,pick(shoe),W))
@@ -100,10 +102,9 @@ def normals(v,f):
     for q in f:
         a=np.cross(v[q[1]]-v[q[0]],v[q[2]]-v[q[0]]);n[list(q)]+=a
     return n/np.maximum(1e-9,np.linalg.norm(n,axis=1))[:,None]
-def heads(mats,B):
-    """Eight heads: hair, hats and glasses. Origin: the top of the neck."""
-    out=[]
-    for k in range(8):
+def head_parts(k,B):
+    """One of eight heads: hair, hats and glasses. Origin: the top of the neck."""
+    if 1:
         sex='female' if k in(4,5,6) else 'male';b=B[sex];d=b['d'];v=d['v'][:N];w=d['w'];h=(w['head'][:N]>.35);f=[q for q in b['f'] if h[list(q)].all()]
         o=np.array(d['j']['head.head'])+[0,-.02,.02];p=v-o;n=b['n'];top=p[h][:,1].max();front=p[h][:,2].min();back=p[h][:,2].max();cz=(front+back)/2+.01
         parts=[('G',p,f)]
@@ -150,9 +151,12 @@ def heads(mats,B):
             sv,sf=ball((s*.031,top*.445,front+.030),.013,(1.25,.62,.7));parts.append(('K',sv,sf))
             sv,sf=ball((s*.033,top*.545,front+.022),.012,(1.7,.30,.8));parts.append(('BK',sv,sf))
         sv,sf=ball((0,top*.10,front+.022),.014,(1.6,.36,.8));parts.append(('GK',sv,sf))
-        row=[]
-        wipe()
-        for m,a,b_ in parts:
+        return parts
+def heads(mats,B):
+    out=[]
+    for k in range(8):
+        row=[];wipe()
+        for m,a,b_ in head_parts(k,B):
             if len(b_):put(mats,a,b_,m)
         for y in HYAWS:row.append(shoot(y,.085,HWIDE,HEAD))
         out.append(row)

@@ -126,7 +126,7 @@ function dressVenue(kind){
   kit.sideFace.color.setScalar(look.power*.8);kit.sideFace.needsUpdate=true;
   kit.lights.visible=kind==='hard';
   kit.ends.forEach(end=>end.traverse(m=>{if(m.userData.spill)m.visible=kind==='hard';}));
-  for(const person of STAFF.people)if(person.kind==='kid')person.top.color.set(look.kid);
+  for(const person of STAFF.people)if(person.crew)person.dress(look.kid);
 }
 function flashBoards(text){boards.flash=2.6;boards.at=0;boards.text=text;}
 function updateBroadcast(){

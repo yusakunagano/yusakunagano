@@ -301,6 +301,14 @@ function computePose(p,onCourt=state==='rally'){
   const open=sprint*(1-shuffle);
   let yaw=runYaw*open+.097*latV*(1-open);
   const handY = p.lefty ? -1 : 1;
+  // Drop step: nobody backpedals at speed. Open one hip and run back sideways,
+  // on the racket side unless the ball is clearly over the other shoulder.
+  if(fwdV>-.5)p.backSide=0;
+  const retreat=onCourt?serveEase((-fwdV-1.05)/1.2)*(1-serveEase((Math.abs(latV)-.8)/1.1)):0;
+  if(retreat>0){
+    if(!p.backSide)p.backSide=ball&&(ball.x-p.x)*sgn*handY<-1.4&&Math.abs(ball.x)<12?-handY:handY;
+    yaw+=(p.backSide*1.12-yaw)*retreat;
+  }
   if (state === 'serve' && p === servingPlayer()) yaw = 0.9 * handY;
   else if (p.prepType === 'sm' && (p.prep || 0) > 0.03 && (p.st ?? 9) > 0.7) yaw = 0.9 * p.prep * handY; // スマッシュの構えも横向き
   else if (p.shot === 'sm' && (p.st ?? 9) < 0.5) { const st = p.st ?? 9; yaw = handY * (0.9 * Math.max(0, 1 - st / 0.3) - 0.25 * Math.min(1, st / 0.3) * Math.max(0, 1 - (st - 0.3) / 0.2)); }
@@ -407,6 +415,43 @@ function liftShoe(f, beat, moving, run, brake, first, early=0){
     roll:(.17*moving+1.02*run)*(1-.53*brake)
   };
 }
+// 切り返し：外側の足を進む先へ大きく踏み込んで止まり、その足で逆へ蹴り出す。
+// The braking foot lands beyond the point where the body will stop, slides a
+// little, holds while the hips sink and come back over it, then pushes off.
+const SKID={hard:.05,clay:.34,grass:.13};
+function startCut(g,p,h,sg,hand,vx,vz){
+  const s=Math.hypot(vx,vz),ux=vx/s,uz=vz/s,across=Math.abs(ux);
+  const stop=Math.min(.75,s*s/34),swinging=g.swing&&g.feet[g.swing.i].flight;
+  // Sideways the outside foot brakes. Up and back it is whichever foot is coming through.
+  const i=across>.5?(ux*sg*hand>=0?1:0):swinging&&g.swing.u<.75?g.swing.i:1-(g.swing?.i??0);
+  const c=g.cut={i,ux,uz,across,s,t:0,hold:true,release:0,forward:-uz*sg};
+  const at=k=>({x:p.x+ux*(stop+k*h),z:p.y+uz*(stop+k*h)});
+  const brake=g.feet[i],inner=g.feet[1-i],sideOf=n=>(n===1?1:-1)*sg*hand;
+  const far=at(across>.5?.40:c.forward>0?.36:.31),wide=(1-across)*.15*h;
+  const travel=Math.hypot(far.x-brake.point.x,far.z-brake.point.z);
+  brake.flight={cut:true,from:brake.point.clone(),goal:new V3(far.x+sideOf(i)*wide,.05*h,far.z),u:0,
+    time:Math.min(.17,Math.max(.1,.075+travel*.07)),height:.05+.05*Math.min(1,travel),heel:across<.5&&c.forward>0?1:0};
+  const near=at(across>.5?-.17:-.20);
+  if(inner.flight||Math.hypot(inner.point.x-near.x,inner.point.z-near.z)>.42*h)
+    inner.flight={cut:true,from:inner.point.clone(),goal:new V3(near.x+sideOf(1-i)*wide*1.1,.05*h,near.z),u:0,time:.1,height:.03,heel:0,wait:inner.flight?0:.07};
+}
+function runCut(g,p,h,v,dt){
+  const c=g.cut;c.t+=dt;
+  const along=g.vx*c.ux+g.vz*c.uz,foot=g.feet[c.i];
+  if(foot.slide){
+    const k=foot.slide,u0=k.t/.17;k.t+=dt;const u=Math.min(1,k.t/.17),step=k.d*((1-(1-u)**2)-(1-(1-Math.min(1,u0))**2));
+    foot.point.x+=c.ux*step;foot.point.z+=c.uz*step;if(u>=1)foot.slide=null;
+  }
+  const gone=Math.hypot(p.x-foot.point.x,p.y-foot.point.z)/h;
+  if(c.hold&&!foot.flight&&(along<-.55||along<-.1&&gone>.42||v<.3&&c.t>.34||gone>.62||c.t>.7)){
+    // Push off: the inside foot opens towards the new direction first.
+    c.hold=false;g.next=1-c.i;g.swing=null;
+    for(const f of g.feet)f.slide=null;
+  }
+  const deep=c.hold?serveEase(c.t/.13):1-serveEase((c.release+=dt)/.24);
+  g.dig=deep*Math.min(1,c.s/3.6);
+  if(!c.hold&&c.release>.24){g.cut=null;g.dig=0;}
+}
 // Schedule takeoffs in seconds, retaining the fractional step at each frame.
 // In a run the trailing foot can leave the ground just before the other lands.
 // On a shuffle it stays planted until the outside shoe can take the weight.
@@ -437,7 +482,10 @@ function courtSteps(R,enabled,h,sg,hand,shuffle,dt){
     g.settled=0;
     g.swing=null;
   }
-  if(!g.active)return null;
+  if(!g.active){g.cut=null;g.dig=0;return null;}
+  const was=Math.hypot(oldX,oldZ);
+  if(!g.cut&&brake>.34&&was>1.7&&was>v&&g.feet.length===2)startCut(g,p,h,sg,hand,oldX,oldZ);
+  if(g.cut)runCut(g,p,h,v,dt);
 
   const moving=serveEase((v-.09)/1.12);
   const run=serveEase((v/h-1.12)/2.04)*(1-g.shuffle);
@@ -446,7 +494,9 @@ function courtSteps(R,enabled,h,sg,hand,shuffle,dt){
   // Short, quick adjustment steps on approach. Lengthen a full chase stride.
   const period=(.161+.046*moving+.031*run)*Math.min(1,3.21*h/Math.max(1,v));
   let beat=g.swing;
-  if(!beat||beat.u>=1){
+  const held=g.cut?.hold;
+  if(held){beat=g.swing||{i:1-g.cut.i,u:0,index:0};beat.u=Math.min(.98,beat.u);}
+  else if(!beat||beat.u>=1){
     if(settling&&g.settled>=2){
       g.active=false;
       return null;
@@ -464,10 +514,10 @@ function courtSteps(R,enabled,h,sg,hand,shuffle,dt){
   const hurry=serveEase((closing-.105)/.23)*serveEase((span-.125)/.23);
   const duration=beat.first?.141:period;
   const trailing=g.feet[1-beat.i];
-  if(!trailing.flight && closing>.245 && span>.35 && beat.u<1 && v>.6){
+  if(!held && !trailing.flight && closing>.245 && span>.35 && beat.u<1 && v>.6){
     liftShoe(trailing,beat.index+1,moving,run,g.load,false,1-beat.u);
   }
-  beat.u+=dt*(1+.44*hurry*(1-.86*run))/duration;
+  if(!held)beat.u+=dt*(1+.44*hurry*(1-.86*run))/duration;
   const phase=beat.u;
   // Load the support side at midstance. Keep the head quiet on the bounce.
   const sign=beat.i===0?1:-1;
@@ -481,12 +531,34 @@ function courtSteps(R,enabled,h,sg,hand,shuffle,dt){
   g.dx=h*(.044*g.ax+.006*g.vx+transfer*(1-.75*run));
   g.dz=h*(.044*g.az+.006*g.vz+transfer*run*limit(sg*g.vx/2.5));
   g.down=.068*g.load+moving*(.012+g.arc*(.019+.027*run));
+  if(g.cut){
+    // Sink on the braking leg and lean back over it, towards the way out.
+    const c=g.cut,dig=g.dig;
+    g.dx-=h*c.ux*.115*dig;g.dz-=h*c.uz*.10*dig;
+    g.down+=.085*dig;
+  }
   return g;
 }
 function placeStep(g,i,foot,toe,h,side,p){
   const f=g.feet[i],flight=f.flight;
   f.landed=false;f.roll=0;
-  if(flight){
+  if(flight?.cut){
+    flight.wait=(flight.wait||0)-g.dt;
+    if(flight.wait<=0){
+      flight.u=Math.min(1,flight.u+g.dt/flight.time);
+      const u=flight.u,arc=Math.sin(Math.PI*u);
+      f.point.lerpVectors(flight.from,flight.goal,serveEase(u));
+      f.point.y=.05*h+h*flight.height*arc;
+      // Forward stops land on the heel, sideways stops on the edge of the sole.
+      f.roll=flight.heel?-.42*serveEase((u-.3)/.5):.3*arc;
+      const turn=toe+(g.cut?side*.12*g.cut.across:0)-f.toe;
+      f.toe+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,16*g.dt);
+      if(u>=1){
+        f.flight=null;f.landed=true;f.point.y=.05*h;
+        if(g.cut&&i===g.cut.i)f.slide={t:0,d:(SKID[surf]||.05)*Math.min(1,g.cut.s/4)};
+      }
+    }
+  }else if(flight){
     // Before the next takeoff an early swing has negative phase. The
     // previous shoe can still be finishing its flight at phase > 1.
     const phase=g.swing.u+g.swing.index-flight.beat;
@@ -546,7 +618,7 @@ function placeStep(g,i,foot,toe,h,side,p){
   // A planted shoe is fixed in court coordinates. Limit only the swing.
   const dx=f.point.x-p.x,dz=f.point.z-p.y,d=Math.hypot(dx,dz)/h;
   const reach=.378+.035*g.shuffle;
-  if(flight && d>reach){
+  if(flight && !flight.cut && d>reach){
     const extra=d-reach;
     const ratio=(reach+.112*Math.tanh(extra/.112))/d;
     f.point.x=p.x+dx*ratio;
@@ -577,7 +649,18 @@ function updateRig(R){
   const onCourt=state==='rally'||!!playback;
   const p = R.p, cp = computePose(p,onCourt), { ph, mv } = cp;
   // ポーズを毎フレームなめらかに追いかける（急な切り替わりでカクつかないように）
-  const tgt = cp.pose, inSwing = (p.st ?? 9) < 0.5;
+  const inSwing = (p.st ?? 9) < 0.5;
+  let tgt = cp.pose;
+  // Braking to change direction: square up to the net, arms out for balance,
+  // trunk back on a forward stop and over the toes on a retreating one.
+  const cut=R.gait?.cut,dig=cut?R.gait.dig*(1-(p.prep||0))*(cp.rally?0:1):0;
+  if(dig>.01){
+    const side=cut.ux*sideSign(p.team)*(p.lefty?-1:1),back=cut.forward;
+    tgt={...tgt,h:[tgt.h[0]+dig*(.07+.09*Math.max(0,-side)),tgt.h[1]-.05*dig,tgt.h[2]-.05*dig],
+      bend:(tgt.bend||0)*(1-.45*dig)+dig*(.20*cut.across-.10*Math.max(0,back)+.34*Math.max(0,-back)),tw:(tgt.tw||0)-.22*side*dig};
+    if(tgt.l!=='grip')tgt.l=[tgt.l[0]-dig*(.10+.12*Math.max(0,side)),tgt.l[1]-.04*dig,tgt.l[2]-.02*dig];
+    cp.yaw*=1-.8*dig*cut.across;
+  }
   const svTime=serveClock(p);
   const svFast=svTime!==null && svTime>=-.21 && svTime<.24;
   const motionDt=Math.min(.05,frameDt*(VIEWER?(vw.speed??1):playback?replay.motionScale:1));
