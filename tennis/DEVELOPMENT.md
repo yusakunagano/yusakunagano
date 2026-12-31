@@ -16,6 +16,9 @@
 | ChatGPT | graphics/motion.js、viewer.js、editor.js | 動作、確認用カメラ、ポーズ編集 |
 | ChatGPT | graphics/court.js、stadium.js、lighting.js、camera.js、render.js | コート、会場、照明、試合カメラ、描画 |
 | 共有 | graphics/broadcast.js | LED看板、試合時計、ナイター照明、得点時の看板演出 |
+| 共有 | graphics/crowd.js、models/crowd.js | 観客（顔がボールを追う・拍手・立ち上がり）とその絵 |
+| 共有 | graphics/staff.js、models/staff.js | 主審・線審・ボールパーソン |
+| 共有 | graphics/effects.js | バウンドの跡・土ぼこり・球の残像、汗、カメラの揺れ |
 | ChatGPT | models/、img/ | 3Dデータと画像 |
 | 共有 | index.html、main.js、graphics/api.js | HTMLと読み込み順、メインループとリプレイ、描画の呼び出し口 |
 

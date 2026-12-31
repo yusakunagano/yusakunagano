@@ -11,6 +11,11 @@
 3. `python3 hand.py` … ラケットを握る手を作る
 4. `python3 bundle.py` … 3つをまとめて `models/human.js` に書き出す
 
+5. `python3 crowd.py` … 観客の絵（座る・拍手・立つなど8姿勢、頭8種）を描いて `models/crowd.js` に書き出す
+6. `python3 staff.py` … 主審・線審・ボールパーソンを `models/staff.js` に書き出す
+
+5と6は1が済んでいれば単独で実行できる。
+
 環境変数：`MPFB2`（MakeHuman データ）、`WORK`（途中のファイル）。
 
 | ファイル | 内容 |
@@ -18,4 +23,5 @@
 | human.py、joints.py、fit.py | 基本の人体、関節の位置、選手の体型への調整 |
 | cloth.py、dress.py | 型紙と布の計算、シャツ・パンツ・スカート |
 | post.py、hand.py、bundle.py | 仕上げ、手、書き出し |
+| crowd.py、staff.py | 観客の絵、コートのまわりの人 |
 | look.py | 確認用の画像 |
