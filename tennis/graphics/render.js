@@ -54,7 +54,7 @@ function render3d(){
     let html = '';
     if (p.label > 0) {
       const col = p.tag === '詰まった！' ? '#ff6b6b' : p.tag === '正面…' ? '#c9c9c9' : p.tag ? '#ff9f1c' : (p.shot === 'jk' || p.shot === 'bjk') ? '#ff3b3b' : p.shot === 'sm' ? '#ff5fd2' : p.shot && p.shot[0] === 'b' ? '#5fd0ff' : '#ffd23f';
-      html += `<div style="color:${col};opacity:${Math.min(1, p.label * 2)};transform:translateY(${-(0.9 - p.label) * 20}px)">${p.serveSwing && (p.st ?? 9) < 1.2 ? p.tag : (SHOT_NAME[p.shot] || '') + (p.tag ? ' ' + p.tag : '')}</div>`;
+      html += `<div style="color:${col};opacity:${Math.min(1, p.label * 2)};transform:translateY(${-(0.9 - p.label) * 20}px)">${p.serveSwing && (p.st ?? 9) < 1.2 ? p.tag : (SHOT_NAME[p.shot] || '').replace('ボレー', (p.volleyAt || '') + 'ボレー') + (p.tag ? ' ' + p.tag : '')}</div>`;
     }
     if (p === human) html += '<svg class="chev pMark" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
     else if (online && p.isHuman) html += `<div style="color:#fff;font-size:12px;opacity:.85">P${p.seat + 1}</div>`;

@@ -4,14 +4,8 @@ function predictAtY(yLine){
   const t = (yLine - ball.y) / ball.vy;
   return t > 0 ? ball.x + ball.vx * t : ball.x;
 }
-function bouncePoint(){
-  // solve z(t)=0
-  const a = -0.5 * G, b = ball.vz, c = ball.z;
-  const t = (-b - Math.sqrt(b * b - 4 * a * c)) / (2 * a);
-  return { x: ball.x + ball.vx * t, y: ball.y + ball.vy * t, t };
-}
 // 加速度つきの移動：走り出しはゆっくり加速し、止まるときは素早く減速する
-const ACC = 20, DEC = 26;
+const ACC = 14, DEC = 18;
 function accelerate(p, dvx, dvy, dt){
   p.mvx = p.mvx || 0; p.mvy = p.mvy || 0;
   const stm = p.stam ?? 1, fat = 1 - stm; dvx *= 1 - 0.14 * fat; dvy *= 1 - 0.14 * fat; dt *= 1 - 0.3 * fat; // 疲れると足が遅く、動き出しも鈍い
@@ -45,7 +39,7 @@ function update(dt){
 
   // 人が操作する選手（この端末の自分＋オンラインの仲間・相手）
   if (human) { human.inp = toWorldInput(localInput(), human.team, touch); if (serveRequest) human.serveReq = true; }
-  const hs0 = 3.3;
+  const hs0 = 4.25;
   for (const hp of players) {
     if (!hp.isHuman) continue;
     if ((hp.fallT ?? 9) < FALL_T) { accelerate(hp, 0, 0, dt); continue; } // 転んでいる間は動けない
@@ -79,23 +73,26 @@ function update(dt){
     else if (state === 'rally' && lastHitter && lastHitter.team !== p.team && !(isServe && bounces === 0 && false) && p.st > 0.5) {
       const d = Math.hypot(ball.x - p.x, ball.y - p.y);
       const coming = (ball.y - p.y) * ball.vy < 0 || d < 1.6;
-      if (coming && d < 11) {
-        target = Math.max(0, Math.min(1, 1 - (d - 1.6) / 6)); // 早めにテイクバックし、引いたまま動く
-        const sd = sideOf(p, ball.x);
+      if (coming && d < 14) {
+        // 相手が打ったらすぐ肩を入れ、引いたまま動く。全力で追う間は腕を振って走り、近づいてから引く
+        const chase = Math.max(0, Math.min(1, (Math.hypot(p.mvx || 0, p.mvy || 0) - 2.6) / 1.6)) * Math.max(0, Math.min(1, (d - 4) / 4));
+        target = Math.max(0, Math.min(1, 1 - (d - 2) / 9)) * (1 - .7 * chase);
+        // Commit to the side where the ball will arrive, not where it is now.
+        const sd = !p.isHuman && p.pickHit === rallyHits && !bounces ? p.pick : sideOf(p, bounces ? ball.x + ball.vx * (contactIn(p) ?? 0) : predictAtY(p.y));
         p.prepType = ball.z > 2.8 && ball.vz < 3 && bounces === 0 ? 'sm' : (bounces === 0 && Math.abs(p.y) < 8 && Math.abs(ball.x - p.x) < 0.35) ? 'bvc' : sd + (bounces === 0 && Math.abs(p.y) < 8 ? 'v' : 's');
         p.prepType = shotKey(p, p.prepType);
         if (p.isHuman && p.inp && p.inp.slice && p.prepType[1] === 's') p.prepType = sd === 'f' ? 'fsl' : 'bsl'; // スライスの構え
         // エアK：バウンド後に肩の高さへ弾んだフォア側の球が良い位置に来たら、跳び上がって打つ
         const lat = Math.abs(ball.x - p.x);
         // 跳んでから少し遅れて（頂点を過ぎたあたりで）打てるよう、ボールが届く約0.4秒前に跳ぶ
-        const vc = -((ball.x - p.x) * ball.vx + (ball.y - p.y) * ball.vy) / Math.max(0.1, d), tti = (d - 1.2) / Math.max(0.5, vc);
+        const vc = -((ball.x - p.x) * ball.vx + (ball.y - p.y) * ball.vy) / Math.max(0.1, d), tti = contactIn(p) ?? (d - 1.2) / Math.max(0.5, vc);
         const longRun = (p.fwdRun || 0) > 3; // 前へ長く走ってきた
         const approach = longRun || Math.abs(p.y) < HL - 2.5 || -(p.vys || 0) * sideSign(p.team) > 1.0; // 前に出て打つ（アプローチ）
-        if (bounces === 1 && ball.z > (longRun ? 0.6 : approach ? 0.8 : 1.0) && d < 4 && tti < 0.42 && lat > 0.3 && lat < 1.5 && (p.jumpT ?? 9) > 1.2 && p.akDecided !== rallyHits) {
+        if (bounces === 1 && ball.z > (longRun ? 0.85 : approach ? 1.1 : 1.3) && d < 4 && tti < 0.42 && lat > 0.3 && lat < 1.5 && (p.jumpT ?? 9) > 1.2 && p.akDecided !== rallyHits) {
           p.akDecided = rallyHits;
           const akMul = (p.char && p.char.airK) || 1;
           const chance = akMul * (longRun ? (p.isHuman ? 1 : 0.85) : p.isHuman ? (approach ? 0.95 : 0.8) : [0.2, 0.35, 0.5, 0.6, 0.7][level] * (approach ? 1.8 : 1));
-          if (Math.random() < chance) { p.jumpT = 0; p.jumpAmp = 0.6; p.akPlanned = true; p.akSide = sd; }
+          if (Math.random() < chance) { p.jumpT = 0; p.jumpAmp = 0.5; p.akPlanned = true; p.akSide = sd; }
         }
       }
     }
@@ -119,10 +116,9 @@ function update(dt){
       if (timer >= 0.5 && caught && (sp.isHuman ? serveQueued : timer > DRIB + 0.5)) {
         serveQueued = false;
         // トス：右肩の少し前へ真上に投げ上げる
-        // サーブの種類でトスの位置を変える：キック＝頭の真上、フラット＝少し前、スライス＝今までどおり右前
+        // サーブの種類で、トスの位置とフォームを変える（SERVE_TOSS / SERVE_FORMS）
         if (!sp.isHuman) sp.serveKind = ['flat', 'slice', 'kick'][Math.floor(Math.random() * 3)];
-        const k2 = sp.serveKind, off = k2 === 'kick' ? [0.0, 0.0] : k2 === 'flat' ? [0.18, 0.22] : k2 === 'slice' ? [0.35, 0.38] : [0.25, 0.3];
-        beginToss(sp,off); showMsg('',0);
+        beginToss(sp,sp.serveKind); showMsg('',0);
       }
     } else if(advanceToss(sp,dt)){
       tossing=false; serve(sp);
@@ -158,13 +154,13 @@ function update(dt){
     if (sideSign(p.team) * ball.y < 0) continue;
     const reach = returnRadius(p); // ボレーは横に踏み込んで手を伸ばせば届く（ギリギリだと浮いたチャンスボールになる）
     const d = Math.hypot(ball.x - p.x, ball.y - p.y);
-    if (d < reach * (ball.smash ? 0.95 : 1) && ball.z < 3.55) { hit(p, reach); return; } // スマッシュは少し高い球・遠い球まで届く
+    if (d < reach * (ball.smash ? 0.95 : 1) && ball.z < 3.55 && !(contactIn(p) > dt * .5)) { hit(p, reach); return; } // スマッシュは少し高い球・遠い球まで届く
     // Predict closest approach before the ball passes the player's shoulder.
     const dx=ball.x-p.x,dy=ball.y-p.y;
     const vx=ball.vx-(p.vxs||0),vy=ball.vy-(p.vys||0);
     const until=-(dx*vx+dy*vy)/Math.max(.01,vx*vx+vy*vy);
     const gap=Math.hypot(dx+vx*until,dy+vy*until)-reach;
-    const z=ball.z+ball.vz*until-G*until*until/2;
+    const z=ball.z+ball.vz*until-flightG(ball)*until*until/2;
     if(until< -dt || until>.18 || z<.08 || z>2.35 || gap<0 || gap>.55)continue;
     if(p.reachTry!==rallyHits){
       p.reachTry=rallyHits;
@@ -190,29 +186,22 @@ function stepBall(dt, dead){
   }
   const prevY = ball.y;
   ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-  ball.vz -= G * dt; ball.z += ball.vz * dt;
+  ball.vz -= flightG(ball) * dt; ball.z += ball.vz * dt;
   if (ball.curve && bounces === 0) ball.vx += ball.curve * dt;
   if (!dead && !lastHitter) return;
-  if (dead) { if (ball.z < 0) { ball.z = 0; ball.vz = -ball.vz * 0.5; ball.vx *= .8; ball.vy *= .8; } return; }
+  if (dead) { const loud = ball.z <= 0 && ball.vz < -1.2; looseBall(ball, dt); if (loud) playBounce(); return; }
   // net
   if (prevY * ball.y < 0 || ball.y === 0) {
     if (ball.z < NET_H && Math.abs(ball.x) < DW + 0.9) {
-      ball.vy *= -0.15; ball.vx *= 0.2;
+      ball.vy *= -0.08; ball.vx *= 0.2; ball.vz *= .3; ball.g = G; ball.top = 0; ball.curve = 0;
       ball.y = Math.sign(prevY) * 0.05;
       if (isServe) fault('ネット'); else pointTo(1 - lastHitter.team, 'ネット');
       return;
     }
   }
   if (ball.z <= 0) {
-    ball.z = 0; ball.curve = 0;
-    const S = SURF[surf], kick = ball.spin === 'kick', slice = ball.spin === 'slice';
-    if (kick) {
-      // Use one surface response for topspin. Limit the apex while preserving pace.
-      const apex = 1.82 * S.kick;
-      ball.vz = Math.min(-ball.vz * .77 * Math.sqrt(S.kick), Math.sqrt(2 * G * apex));
-    } else ball.vz *= -(slice ? .42 : .62) * S.bz;
-    const keep = Math.min(.95, (slice ? .58 * S.slice : kick ? .79 : ball.volley ? .55 : .68) * S.keep);
-    ball.vx *= keep; ball.vy *= keep; ball.spin = null;
+    ball.z = 0;
+    bounceBall(ball, SURF[surf]); ball.spin = null;
     bounces++; playBounce();
     const opp = 1 - lastHitter.team;
     if (bounces === 1) {
@@ -223,10 +212,44 @@ function stepBall(dt, dead){
       return;
     }
   }
-  if (Math.abs(ball.y) > HL + 8 || Math.abs(ball.x) > 12) {
+  if (Math.abs(ball.y) > HL + 8 || Math.abs(ball.x) > 12 || ball.z < WALL_Z && (Math.abs(ball.y) > WALL_Y || Math.abs(ball.x) > WALL_X)) {
     if (bounces === 0) { if (isServe) fault('アウト'); else pointTo(1 - lastHitter.team, 'アウト'); }
     else pointTo(lastHitter.team, 'エース');
   }
+}
+
+// Stand beside the line of the ball, not on it, so there is room to swing.
+// Prefer the forehand, and keep the choice until the next shot.
+function besideBall(p, x, gap){
+  const fh = sideSign(p.team) * (p.lefty ? -1 : 1);
+  const fore = x - fh * gap, back = x + fh * gap * .92;
+  if (p.pickHit !== rallyHits) { p.pickHit = rallyHits; p.takeAt = .98 + (Math.random() - .42) * .5; p.pick = Math.abs(fore - p.x) < Math.abs(back - p.x) + .5 ? 'f' : 'b'; }
+  else if (Math.abs((p.pick === 'f' ? fore : back) - p.x) > Math.abs((p.pick === 'f' ? back : fore) - p.x) + 1) p.pick = p.pick === 'f' ? 'b' : 'f';
+  return p.pick === 'f' ? fore : back;
+}
+// Choose where on the bounced ball's path to hit it. Waist height is best, but
+// run wider or deeper when the comfortable spot cannot be reached in time.
+function meetBall(p, b, wait, speed, gap){
+  const s = sideSign(p.team), air = (b.vz + Math.sqrt(b.vz * b.vz + 2 * G * b.z)) / G;
+  let best = null, least = 1e9;
+  for (let k = 0; k <= 14; k++) {
+    const t = air * .94 * k / 14, z = b.z + b.vz * t - G * t * t / 2;
+    const x = b.x + b.vx * t, y = b.y + b.vy * t;
+    if (k && (s * y > HL + 3.2 || Math.abs(x) > DW + 2.6)) break;
+    const tx = besideBall(p, x, gap), ty = y + s * .5;
+    const run = Math.max(0, Math.hypot(tx - p.x, ty - p.y) - .3) / speed + .16;
+    const cost = Math.abs(z - p.takeAt) + 5 * Math.max(0, run - wait - t) + .45 * Math.max(0, s * y - HL - 1.2);
+    if (cost < least) { least = cost; best = { x: tx, y: ty }; }
+  }
+  return best;
+}
+
+// The receiver pauses in a split step as the other side strikes the ball,
+// reads the shot, and only then pushes off.
+function splitting(p){
+  if (state !== 'rally' || !lastHitter) return false;
+  if (lastHitter.team !== p.team) return (lastHitter.st ?? 9) < [.19, .16, .13, .11, .1][level];
+  return players.some(o => { if (o.team === p.team) return false; const t = contactIn(o); return t !== null && t < .1; });
 }
 
 function aiMove(dt){
@@ -242,18 +265,17 @@ function aiMove(dt){
     } else if (incoming) {
       const mates = players.filter(q => q.team === p.team);
       // home line
-      const lineY = (p.role === 'front' || p.netRush) ? s * 3.2 : s * (HL - 0.3);
+      const lineY = (p.role === 'front' || p.netRush) ? s * 3.2 : s * (HL + 0.9);
       if (p.role === 'front' || p.netRush) {
-        tx = predictAtY(lineY); ty = lineY;
+        tx = besideBall(p, predictAtY(lineY), .55); ty = lineY;
         // if lob over head, retreat
         if (ball.vz > 6) ty = s * 6;
       } else {
-        const bp = bouncePoint();
-        if (bounces === 0 && s * bp.y > 0 && s * bp.y < HL - 3) {
-          // short ball: move up to it
-          tx = bp.x + ball.vx * 0.35; ty = bp.y + ball.vy * 0.35;
-        } else if (bounces === 0) { tx = predictAtY(lineY); ty = lineY; }
-        else { tx = ball.x + ball.vx * 0.25; ty = ball.y + ball.vy * 0.25; }
+        const bp = bounces ? ball : afterBounce();
+        if (s * bp.y > 0) {
+          const at = meetBall(p, bounces ? ball : { ...bp, z: 0 }, bounces ? 0 : bp.t, spdAI * (.85 + .05 * stK(p, 'spd')), [.6, .68, .76, .8, .82][level]);
+          tx = at.x; ty = at.y;
+        } else { tx = predictAtY(lineY); ty = lineY; }
         // in doubles, back leaves volleys within partner's reach
         const front = mates.find(q => q !== p && q.role === 'front');
         if (front && bounces === 0 && Math.abs(predictAtY(front.y) - front.x) < 1.0 && ball.vz < 4) { tx = p.hx * 0.3 + tx * 0.7; }
@@ -262,10 +284,11 @@ function aiMove(dt){
       // recover to formation, shading toward ball
       const bx = ball.x * 0.4;
       if (p.role === 'front' || p.netRush) { tx = bx * 0.8; ty = s * 3.5; }
-      else { tx = bx; ty = s * (HL - 0.3); }
+      else { tx = bx; ty = s * (HL + 0.9); }
       if (mode === 'doubles' && p.role === 'back') tx = bx * 0.6;
     }
     if ((p.fallT ?? 9) < FALL_T) { accelerate(p, 0, 0, dt); clampSide(p); continue; }
+    if (splitting(p)) { accelerate(p, (p.mvx || 0) * .55, (p.mvy || 0) * .55, dt); clampSide(p); continue; }
     movePlayer(p, tx, ty, dt, spdAI * (0.85 + 0.05 * stK(p, 'spd')));
     clampSide(p);
   }

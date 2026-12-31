@@ -8,9 +8,11 @@
 | --- | --- | --- |
 | Claude | game/settings.js | 初期設定、難易度、選手ID・能力値、コート特性 |
 | Claude | game/match.js、rules.js、simulation.js | 試合開始、得点・ショット判定、ボール・選手の移動とCPU |
+| Claude | game/ball.js | ボールの回転・曲がり・バウンド・転がり、打点の予測 |
 | Claude | game/career.js、ranking.js、online.js | キャリア、トーナメント、ランキング、対戦通信 |
 | Claude | game/ui.js、ui.css、input.js、audio.js | メニュー、HUD、タッチ操作、音 |
 | ChatGPT | graphics/appearance.js、player.js | 選手ごとの画像・髪型・色、体型・手足とモデル読み込み |
+| 共有 | graphics/body.js、models/human.js、tools/human/ | 選手の体と服（骨格・筋肉の動き・肌）とその作り方 |
 | ChatGPT | graphics/motion.js、viewer.js、editor.js | 動作、確認用カメラ、ポーズ編集 |
 | ChatGPT | graphics/court.js、stadium.js、lighting.js、camera.js、render.js | コート、会場、照明、試合カメラ、描画 |
 | 共有 | graphics/broadcast.js | LED看板、試合時計、ナイター照明、得点時の看板演出 |

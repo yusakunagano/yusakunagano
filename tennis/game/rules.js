@@ -10,7 +10,7 @@ function stretchForBall(p, target, time, limit=1.55){
 }
 function dropOffFrame(b,side){
   Object.assign(b,{vx:Math.sign(b.vx||b.x||1)*.8,vy:-side*1.55,vz:-.6,
-    curve:0,spin:null,smash:false,approach:false,frameDrop:true});
+    curve:0,g:G,top:0,side:0,spin:null,smash:false,approach:false,frameDrop:true});
 }
 function frameTouch(p){
   stretchForBall(p,ball,0,Math.max(.2,Math.hypot(ball.x-p.x,ball.y-p.y)-.155));
@@ -80,23 +80,24 @@ let msgTimer = 0;
 function showMsg(t, dur){ msgEl.textContent = t; msgTimer = dur; }
 
 // ---- hitting ----
-function launch(fromX, fromY, fromZ, tx, ty, t){
+function launch(fromX, fromY, fromZ, tx, ty, t, top = 0, serving = false){
   // ensure ball clears the net
+  const g0 = Math.min(G, spinGravity(top, fromZ, t));
   for (let i = 0; i < 25; i++) {
-    const vx = (tx - fromX) / t, vy = (ty - fromY) / t, vz = (0.0 - fromZ + 0.5 * G * t * t) / t;
+    const vy = (ty - fromY) / t, vz = (0.0 - fromZ + 0.5 * g0 * t * t) / t;
     const tn = -fromY / vy;
-    const zn = fromZ + vz * tn - 0.5 * G * tn * tn;
-    if (tn <= 0 || tn >= t || zn > NET_H + 0.35) return { vx, vy, vz };
+    const zn = fromZ + vz * tn - 0.5 * g0 * tn * tn;
+    if (tn <= 0 || tn >= t || zn > NET_H + 0.35) break;
     t *= 1.07;
   }
-  const vx = (tx - fromX) / t, vy = (ty - fromY) / t, vz = (0.0 - fromZ + 0.5 * G * t * t) / t;
-  return { vx, vy, vz };
+  const g = serving ? G + .4 * top : spinGravity(top, fromZ, t);
+  return { vx: (tx - fromX) / t, vy: (ty - fromY) / t, vz: (0.5 * g * t * t - fromZ) / t, g, top, side: 0 };
 }
 function hit(p, reach = 1.5){
   const s = sideSign(p.team); // opponent court is y with sign -s
   let tx, ty, t, lob = false, power = false, drop = false, slice = false;
   const contact = Math.hypot(ball.x - p.x, ball.y - p.y);
-  let jam = Math.max(0, (0.6 - contact) / 0.6); // 近すぎて詰まった度合い
+  let jam = Math.max(0, (0.45 - contact) / 0.45); // 近すぎて詰まった度合い
   const vsSmash = !!ball.smash;
   const isSmash = ball.z > 2.9; // 2.5m未満の高めの球はハイボレーにする
   const isVolley = !isSmash && bounces === 0 && Math.abs(p.y) < 8;
@@ -133,7 +134,9 @@ function hit(p, reach = 1.5){
       const d = Math.min(...opps.map(o => Math.abs(o.x - cx)));
       if (d > bestScore) { bestScore = d; best = cx; }
     }
-    tx = best * [0.5, 0.75, 0.9, 0.94, 0.97][level] + (Math.random() - .5) * err * 2;
+    // Build the point: most balls keep a safe margin, some go for the line.
+    const bold = Math.random() < [.2, .25, .32, .38, .45][level] ? 1 : .35 + Math.random() * .4;
+    tx = best * bold * [0.5, 0.75, 0.9, 0.94, 0.97][level] + (Math.random() - .5) * err * 2;
     ty = -s * (HL - 1.5 - Math.random() * 4);
     if (p.role === 'front' && Math.abs(p.y) < 5) ty = -s * (4 + Math.random() * 5); // volley angle
     // ダブルス：後衛は時々ストレート（サイドライン沿い）に打って、相手前衛の横を抜く
@@ -209,7 +212,7 @@ function hit(p, reach = 1.5){
   }
   let dist = Math.hypot(tx - ball.x, ty - ball.y);
   if (close === 'float') { lob = true; power = false; ty = -s * (4 + Math.random() * 6); tx *= 0.6; }
-  let spd = lob ? 11 : (p.isHuman ? (power ? 44 : 26) : [20, 23, 27, 29, 31][level]) * (0.9 + 0.04 * stK(p, 'str')); // ストロークの強さ
+  let spd = lob ? 11 : (p.isHuman ? (power ? 44 : 25) : [17, 19.5, 23, 25, 27][level]) * (0.9 + 0.04 * stK(p, 'str')); // ストロークの強さ
   if (close === 'float') spd = 8;
   if (mishit) spd *= 0.6;
   // 体の正面より少し横（0.55〜1.2m）で打つと力が伝わる。正面だと弱い球になる
@@ -222,6 +225,9 @@ function hit(p, reach = 1.5){
   if (drop && !isSmash && !mishit) spd = 8.5;
   if (slice && !isSmash && !lob) spd *= 0.72; // スライス：遅めで、弾んだあとは伸びずに低く止まる
   if (slice && !isSmash && !isVolley && !isAirK && !lob) p.shot = side === 'f' ? 'fsl' : 'bsl'; // 上から下へ切るように振る
+  // 打点の高さ：低い球は持ち上げるので遅く回転多め、肩の高さは押し込めるので速く平らに
+  const lift = isVolley ? Math.max(-1, Math.min(1, (ball.z - 1.25) / .5)) : Math.max(-1, Math.min(1, (ball.z - 1) / .5));
+  if (!lob && !drop && !slice && !isSmash && !isAirK) spd *= 1 + (lift > 0 ? .1 : isVolley ? .2 : .1) * lift;
   const weak = pf < 0.8 && !isSmash;
   if (isSmash) spd = (p.isHuman ? 32 : [25, 28, 31, 32, 33][level]) * (mishit ? 0.6 : 1);
   // ギリギリで届いた球：体勢を崩して、ゆるい球で返す
@@ -251,13 +257,15 @@ function hit(p, reach = 1.5){
   if (lunge) t = Math.max(t, dist / (8 + Math.random() * 3));
   if (lunge && p.stretchV) { t = Math.max(t, 1.5 + Math.random() * 0.4); p.stretchV = false; } // ギリギリのボレーはふわっと浮いて、相手のチャンスボールに
   const z = Math.max(ball.z, 0.4);
-  const v = launch(ball.x, ball.y, z, tx, ty, t);
+  const top = drop && !isSmash ? SPIN.drop : lob ? SPIN.lob : (SPIN[p.shot] || 0) * (power ? .75 : 1) * (isVolley ? 1 : 1 - .22 * lift);
+  const v = launch(ball.x, ball.y, z, tx, ty, t, top);
   Object.assign(ball, v); ball.z = z;
   if (netMiss) ball.vz *= 0.35;
   ball.smash = isSmash && !mishit; ball.curve = 0;
   if (slice && !isSmash && !lob && !mishit) ball.curve = (side === 'f' ? -1 : 1) * s * 1.4; // スライスは少し曲がる（フォアは打った人の左へ、バックは右へ）
   p.fwdRun = 0;
   ball.approach = !lob && !drop && !mishit && !isSmash && (approachShot || (p.fwdRun0 || 0) > 2.5 || (!isVolley && Math.abs(p.y) < 8.5 && spd > 18)); // 前へ詰めながら打った球
+  p.volleyAt = isVolley && !lunge ? (z > 1.62 ? 'ハイ' : z < .72 ? 'ロー' : '') : '';
   ball.volley = isVolley; ball.spin = slice && !isSmash ? 'slice' : null;
   techAdd(p, isSmash ? 'smash' : isAirK ? 'airk' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'stretchV' : 'reach') : drop ? 'drop' : lob ? 'lob' : slice ? 'slice' : isVolley ? 'volley' : power ? 'power' : 'stroke');
   if (approachShot && !mishit) techAdd(p, 'approach');
@@ -304,10 +312,13 @@ function serve(p){
   const ax = -Math.sign(boxX) * curveAmt;
   ball.z = serveContactZ(p);
   const dist = Math.hypot(tx - ball.x, ty - ball.y);
-  let v = launch(ball.x, ball.y, ball.z, tx, ty, dist / sv);
-  { const tf = (v.vz + Math.sqrt(v.vz * v.vz + 2 * G * ball.z)) / G; // 着地までの時間
-    v = launch(ball.x, ball.y, ball.z, tx - 0.5 * ax * tf * tf, ty, dist / sv); }
+  const top = SPIN[kind] ?? 4;
+  let v = launch(ball.x, ball.y, ball.z, tx, ty, dist / sv, top, true);
+  { const tf = (v.vz + Math.sqrt(v.vz * v.vz + 2 * v.g * ball.z)) / v.g; // 着地までの時間
+    v = launch(ball.x, ball.y, ball.z, tx - 0.5 * ax * tf * tf, ty, dist / sv, top, true); }
   Object.assign(ball, v);
+  // Side spin bites when it lands: a slice skids on, a kick jumps back the other way.
+  ball.side = kind === 'kick' ? -Math.sign(ax) * 3 : kind === 'slice' ? Math.sign(ax) * 1.5 : 0;
   ball.curve = ax;
   ball.live = true; lastHitter = p; hitFrom = { x: p.x, y: p.y }; bounces = 0; isServe = true;
   p.swing = 0.3; p.cool = 0.5; p.shot = 'sm'; p.prepType = 'sm'; p.fromPose = tennisView.servePose(); p.st = 0; p.prep = 0; p.hitPt = tennisView.serveImpact(ball); ball.smash = false; ball.volley = false; p.serveSwing = true; playHit(kind === 'flat' ? 1.3 : 1); ball.spin = kind === 'kick' ? 'kick' : kind === 'slice' ? 'slice' : null; p.label = 1.1; p.tag = kind === 'flat' ? 'フラットサーブ' : kind === 'slice' ? 'スライスサーブ' : kind === 'kick' ? 'キックサーブ' : 'サーブ'; p.jumpT = 0; p.jumpAmp = 0.22;
@@ -317,7 +328,7 @@ function serve(p){
 // ---- point resolution ----
 const TECH_NAME = { stroke: 'ストローク', power: '強打', slice: 'スライス', lob: 'ロブ', drop: 'ドロップ', volley: 'ボレー', smash: 'スマッシュ', airk: 'エアK', approach: 'アプローチ', reach: 'ギリギリ返球', stretchV: 'ギリギリボレー', flatServe: 'フラットサーブ', sliceServe: 'スライスサーブ', kickServe: 'キックサーブ', ace: 'サービスエース' };
 let replay = null, rpBuf = []; // スロー再生：直前の様子を記録しておき、いい点が入ったらアップでゆっくり見せる
-const RP_KEYS = ['x', 'y', 'vxs', 'vys', 'walk', 'mv', 'st', 'shot', 'prep', 'prepType', 'jumpT', 'jumpAmp', 'serveSwing', 'lungeT', 'lungeDir', 'fallT', 'fromPose', 'label', 'tag', 'hitPt'];
+const RP_KEYS = ['x', 'y', 'vxs', 'vys', 'walk', 'mv', 'st', 'shot', 'prep', 'prepType', 'jumpT', 'jumpAmp', 'serveSwing', 'lungeT', 'lungeDir', 'fallT', 'fromPose', 'label', 'tag', 'hitPt', 'serveForm', 'volleyAt'];
 function rpRecord(dt){
   if (online || !ball || !(state === 'rally' || state === 'serve' || state === 'dead')) return;
   rpBuf.push({ dt, b: [ball.x, ball.y, ball.z], ps: players.map(p => RP_KEYS.map(k => p[k])) }); if (rpBuf.length > 520) rpBuf.shift();
@@ -372,13 +383,17 @@ function fault(reason){
 let pendingSecondServe = false, hitFrom = null, tossing = false, serveQueued = false, tossT = 0, tossTc = 1.4;
 // Scale the reach with the player, keeping the racket length fixed.
 function serveContactZ(p){
-  return .61+2.12*((p.char?.h||1.8)/1.8);
+  return .61+2.12*((p.char?.h||1.8)/1.8)-(p.serveForm==='slice'?.07:p.serveForm==='kick'?.04:0);
 }
 const FALL_T = 1.85; // 転んでから立ち上がるまでの時間
 // トス前は手のひらに乗せ、離した位置から放物線で打点まで運ぶ。
 const RELEASE_AT = .31, TOSS_APEX = 3.22;
 let tossPath;
-function beginToss(p, off){
+// トスの位置（右、前）：フラット＝少し前、スライス＝右前、キック＝頭の上で少し後ろ
+const SERVE_TOSS={flat:[.18,.26],slice:[.45,.33],kick:[-.13,-.03]};
+function beginToss(p, kind){
+  const off=SERVE_TOSS[kind]||[.22,.28];
+  p.serveForm=SERVE_TOSS[kind]?kind:'flat';
   const s=sideSign(p.team);
   tossing=true; tossT=0; tossTc=1.28;
   tossPath={x:p.x+s*off[0]*(p.lefty?-1:1), y:p.y-s*off[1]};

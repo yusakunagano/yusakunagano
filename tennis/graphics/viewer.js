@@ -2,11 +2,11 @@
 const vw = { az: 0.6, el: 0.25, dist: 5.5, act: 'ready', t: 0, speed: 1, loop: true, ph: 0, drag: null };
 const VW_ACTS = [
   ['receive','リターン待ち'], ['ready', '構え（後ろ）'], ['net', '構え（ネット前）'], ['runR', '右へ走る'], ['runL', '左へ走る'], ['runF', '前へ走る'],
-  ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['footwork','切り返し'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォア・ミドル'], ['fvlow','フォア・ロー'], ['bv', 'バックボレー'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
+  ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['footwork','切り返し'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fslow','フォア・低い球'], ['fshigh','フォア・高い球'], ['bslow','バック・低い球'], ['bshigh','バック・高い球'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォア・ミドル'], ['fvlow','フォア・ロー'], ['fvhigh','フォア・ハイ'], ['bv', 'バックボレー'], ['bvlow','バック・ロー'], ['bvhigh','バック・ハイ'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
   ['sm', 'スマッシュ'], ['jk', 'エアK'], ['bjk', 'ジャンプバック'], ['serveF', 'フラットサーブ'], ['serveS', 'スライスサーブ'], ['serveK', 'キックサーブ'],
   ['reach', 'ギリギリで返す'], ['whiff', '届かない（空振り）'], ['fall', '転ぶ'],
 ];
-const VW_LEN = { rhythm:2.42, miss:2.1,rim:2.85, receive:3, footwork:4.8, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
+const VW_LEN = { rhythm:2.42, miss:2.1,rim:2.85, receive:3, footwork:4.8, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fslow:1.8, fshigh:1.8, bslow:1.8, bshigh:1.8, fvhigh:1.6, bvlow:1.6, bvhigh:1.6, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
 function viewerSetup(){
   document.getElementById('menu').classList.add('hidden');
   hud.classList.add('hidden');
@@ -206,7 +206,7 @@ function vwStart(act){
   server=act==='receive'?1:0;
   vw.act=act;vw.t=0;vw.fired={};
   vwReset(human);
-  if(['net','side','fvlow','fv','bv','bvc'].includes(act))human.y=3.2;
+  if(['net','side','bvc'].includes(act)||/^[fb]v(low|high)?$/.test(act))human.y=3.2;
   // A new drill starts at a different court position.
   const r=rigs.find(r=>r.p===human);
   if(r){
@@ -235,7 +235,8 @@ function viewerUpdate(dt){
     p.prepType = prepType;
     if(shot!=='sm'){
       const volley=shot[1]==='v',dx=shot==='bvc'?0:(shot[0]==='f'?1:-1)*(volley?.68:.84);
-      const q=p.previewContact=new V3(p.x+dx,a==='fvlow'?.42:volley?1.32:1.02,p.y-(a==='fvlow'?.96:volley?.77:.56));
+      const q=p.previewContact=new V3(p.x+dx,/low$/.test(a)?(volley?.42:.5):/high$/.test(a)?(volley?1.98:1.55):volley?1.32:1.02,
+        p.y-(volley?/low$/.test(a)?.9:/high$/.test(a)?.6:.77:.56));
       const dt=t-hitAt;
       ball.x=q.x-dt*1.3;ball.y=q.z-Math.abs(dt)*14;
       ball.z=q.y-.055+dt*(dt<0?(volley?-1:1.6):3.1)-4.9*dt*dt;
@@ -288,7 +289,9 @@ function viewerUpdate(dt){
     case 'runL': run(-3.3, 0, 3.3); break;
     case 'runF': run(0, -3.3, 3.3); break;
     case 'side': run(Math.sin(t * 2.2) > 0 ? 1.6 : -1.6, 0, 1.6); break;
-    case 'fvlow': stroke('fv','fv',.8); break;
+    case 'fvlow': case 'fvhigh': case 'bvlow': case 'bvhigh': stroke(a.slice(0,2),a.slice(0,2),.8); break;
+    case 'fslow': case 'fshigh': stroke('fs','fs',.8); break;
+    case 'bslow': case 'bshigh': { const back=p.oneBH?'bs1':'bs'; stroke(back,back,.8); break; }
     case 'fs': case 'bs1': case 'bs': case 'fsl': case 'bsl': case 'fv': case 'bv': case 'bvc': case 'sm': stroke(a, a, 0.8); break;
     case 'jk': case 'bjk':
       p.prepType = a === 'jk' ? 'fs' : 'bs';
@@ -302,7 +305,6 @@ function viewerUpdate(dt){
     case 'fall': if(p.fallT>=FALL_T&&p.fallT<9)p.x=1.05*Math.sin(1.105); if (t >= 0.2 && vwOnce('hit')) { p.shot = 'fs'; p.fromPose = POSES.fs.back2; p.st = 0; p.lungeT = 0; p.lungeDir = 1; p.fallT = 0; p.label = 1.1; p.tag = 'コケた！'; } break;
     case 'serveF': case 'serveS': case 'serveK': {
       // サーブの種類でトスの位置が変わる（キック＝頭の真上、フラット＝少し前、スライス＝右前）
-      const off = a === 'serveK' ? [0.0, 0.0] : a === 'serveF' ? [0.18, 0.22] : [0.35, 0.38];
       const nm = a === 'serveK' ? 'キックサーブ' : a === 'serveF' ? 'フラットサーブ' : 'スライスサーブ';
       // ボールつき（3回）→ トス → 落ちてきたところで打つ
       const sg = 1;
@@ -311,7 +313,7 @@ function viewerUpdate(dt){
         const q = dribbleQ(timer);
         if (p.lhW) { ball.x = p.lhW[0]; ball.y = p.lhW[1]; ball.z = 0.06 + Math.max(0, p.lhW[2] - 0.13) * q; } else { ball.x = p.x + 0.4 * sg; ball.y = p.y - sg * 0.38; ball.z = 0.06 + 0.5 * q; }
         if (t >= DRIB + 0.3 && vwOnce('toss')) {
-          beginToss(p,off);
+          beginToss(p,{serveF:'flat',serveS:'slice',serveK:'kick'}[a]);
         }
       } else if (tossing) {
         if(advanceToss(p,dt)){
