@@ -16,8 +16,9 @@ function out(a){
     }
     conv.buffer = ir;
     const dry = a.createGain(), wet = a.createGain(); wet.gain.value = .3;
-    const cap = a.createDynamicsCompressor(); cap.threshold.value = -5; cap.knee.value = 4; cap.ratio.value = 14; cap.attack.value = .001; cap.release.value = .08; cap.connect(a.destination); // 強打が重なっても音割れさせない
-    dry.connect(cap); dry.connect(conv); conv.connect(wet); wet.connect(cap);
+    const cap = a.createWaveShaper(); cap.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = i / 512 - 2, m = Math.abs(x); return m < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((m - .7) / .28)); }); // 大きすぎる音だけを丸めて、音割れさせない
+    const fit = a.createGain(); fit.gain.value = .5; fit.connect(cap); cap.connect(a.destination);
+    dry.connect(fit); dry.connect(conv); conv.connect(wet); wet.connect(fit);
     verb = dry;
   }
   return verb;
