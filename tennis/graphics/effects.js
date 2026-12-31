@@ -181,7 +181,7 @@ function hitWeight(p){
   const pace=ball?Math.hypot(ball.vx||0,ball.vy||0):0,tag=p.tag;
   return Math.min(1,Math.max((pace-15)/27,p.shot==='sm'?(p.serveSwing?.62:1):0,p.shot==='jk'||p.shot==='bjk'?.85:0,tag==='強打！'?.95:0,tag==='踏ん張り！'?.72:0));
 }
-// ラケットに当たった瞬間：光、空気の輪、ボールのつぶれ、カメラの衝撃、声。
+// ラケットに当たった瞬間：光、空気の輪、ボールのつぶれ、カメラの衝撃。
 function hitEffects(R,f){
   const p=R.p,st=p.st??9,was=f.st??9;f.st=st;
   if(!(st<.09&&(was>.12||was<0)&&st>=0)||state==='menu'||!p.hitPt||/^reach/.test(p.shot||'')||p.tag==='フレーム')return;
@@ -192,20 +192,17 @@ function hitEffects(R,f){
   const near=p===human?1:p.team===human?.team?.6:.34;
   cameraFx.kick=Math.max(cameraFx.kick,k*near);
   if(p===human&&!replay)cameraFx.punch=Math.max(cameraFx.punch,Math.max(0,k-.35)/.65);
-  if(replay)return;
-  if(!online&&k>.7&&(p===human||p.shot==='sm'&&!p.serveSwing))cameraFx.freeze=.05+.03*k;
-  if(k>.6&&(p.serveSwing?p.serveForm==='flat':Math.random()<.35+.6*k))playGrunt(p,k*(p===human?1:.7));
+  if(!replay&&!online&&k>.7&&(p===human||p.shot==='sm'&&!p.serveSwing))cameraFx.freeze=.05+.03*k;
 }
-// 端で踏ん張る足元：踏み込みの音、滑る跡と砂ぼこり、観客のどよめき。
+// 端で踏ん張る足元：踏み込みの音、滑る跡と砂ぼこり。
 function braceEffects(R,f,dt){
   const p=R.p,g=R.gait,c=g?.cut,foot=c&&g.feet[c.i];
   if(foot?.landed&&(c.brace||c.s>3)){
     const k=foot.stomp||.5,q=foot.point;
-    if(!replay){playStomp(k*(p===human?1:.6),p);if(c.brace)playSkid(.55+.45*k,p,true);}
+    if(!replay){playStomp(k*(p===human?1:.6),p);if(c.brace)playSkid(.35+.3*k,p);}
     if(p===human&&c.brace&&!VIEWER)cameraFx.kick=Math.max(cameraFx.kick,.30*k);
     const dust=surf==='clay'?'#dd9a72':surf==='grass'?'#c9cfa0':'#d5dfee',power=surf==='clay'?.62:surf==='grass'?.26:.16;
     for(const n of [-1,1])ballFx.puff(q.x+c.ux*.08,.07,q.z+n*.07,{colour:dust,size:.3+.34*k,life:.75,power:power*k,vx:c.ux*(.9+.8*k),vz:n*.35,rise:.3});
-    if(!replay&&c.brace>.6&&!VIEWER&&Math.abs(p.x)>2.6)playVoice('ooh',.10+.10*c.brace,1.2);
   }
   if(foot?.slide&&surf==='clay'){
     f.trail=(f.trail||0)-dt;

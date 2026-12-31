@@ -16,9 +16,7 @@ function out(a){
     }
     conv.buffer = ir;
     const dry = a.createGain(), wet = a.createGain(); wet.gain.value = .3;
-    const cap = a.createWaveShaper(); cap.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = i / 512 - 2, m = Math.abs(x); return m < .7 ? x : Math.sign(x) * (.7 + .28 * Math.tanh((m - .7) / .28)); }); // 大きすぎる音だけを丸めて、音割れさせない
-    const fit = a.createGain(); fit.gain.value = .5; fit.connect(cap); cap.connect(a.destination);
-    dry.connect(fit); dry.connect(conv); conv.connect(wet); wet.connect(fit);
+    dry.connect(a.destination); dry.connect(conv); conv.connect(wet); wet.connect(a.destination);
     verb = dry;
   }
   return verb;
@@ -48,28 +46,13 @@ function playHit(power = 1, at = null, kind = ''){
   if (slice) burst('bandpass', 3000, .9, .13 * v, .095, .004); // ボールの表面をこする音
   ring((serve ? 235 : volley ? 225 : 180) + 45 * v, (slice ? .2 : .42) * v, volley ? .036 : .052, .72); // 胴鳴り
   ring(serve ? 610 : 480 + 60 * Math.random(), .1 * v, volley ? .05 : .085); // ガットの響き
-  if (v > .92) { // 強打の重み：腹に響く低い音と、ガットがはじける高い音
-    const w = Math.min(1, (v - .92) / .4);
-    ring(92, .2 + .5 * w, .11, .7); ring(58, .16 + .5 * w, .17, .72); burst('lowpass', 520, .7, .14 + .34 * w, .07);
-    burst('bandpass', 2700, .7, .2 + .45 * w, .02, .001);
-  }
+  if (v > 1.05) { ring(92, .34 * (v - .8) * 2, .1, .7); burst('lowpass', 520, .7, .4 * (v - .7), .06); } // 強打の重み
 }
-// 踏み込んだ足が地面をたたく音
+// 踏み込んだ足音：いつもの足音を少し強く、低くしたもの
 function playStomp(v, at = null){
   const a = actx; if (!a || a.state !== 'running') return;
   const { o, late } = placed(a, at), t = a.currentTime + late, on = footing(), n = noise(a), f = a.createBiquadFilter(), g = a.createGain();
-  f.type = 'lowpass'; f.frequency.value = on === 'clay' ? 900 : on === 'grass' ? 420 : 620; env(a, g, t, .34 * v, .075); n.connect(f); f.connect(g); g.connect(o); n.start(t, Math.random() * .15); n.stop(t + .1);
-  const w = a.createOscillator(), h = a.createGain(); w.type = 'sine'; w.frequency.setValueAtTime(118, t); w.frequency.exponentialRampToValueAtTime(56, t + .1); env(a, h, t, .3 * v, .12); w.connect(h); h.connect(o); w.start(t); w.stop(t + .15);
-}
-// 強く打つ時に漏れる声：息の混じった短い声を計算で作る（選手ごとに高さが少し違う）
-const grunts = {};
-function playGrunt(p, v){
-  const a = actx; if (!a || a.state !== 'running') return;
-  const woman = p.char?.sex === 'f', key = woman ? 'f' : 'm';
-  const set = grunts[key] ??= [0, 1, 2].map(i => { const b = a.createBuffer(1, 22050 * .5 | 0, 22050), d = b.getChannelData(0), len = [.17, .24, .2][i];
-    addVoice(d, 22050, { start: 0, span: .05, vowel: [0, 5, 1][i], len: [len, len], gap: [9, 9], pause: 0, pitch: woman ? 330 : 158, size: woman ? 1.16 : .98, glide: -.35, air: 1.15, rise: .14, fall: .55, gain: 1 }); evenOut(d, .2); return b; });
-  const { o, late } = placed(a, p), n = a.createBufferSource(), g = a.createGain(), id = p.char?.id || ''; let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 97;
-  n.buffer = set[Math.random() * 3 | 0]; n.playbackRate.value = .93 + .14 * h / 97 + .05 * Math.random(); g.gain.value = .34 * v; n.connect(g); g.connect(o); n.start(a.currentTime + late);
+  f.type = 'lowpass'; f.frequency.value = on === 'clay' ? 900 : on === 'grass' ? 420 : 620; env(a, g, t, .16 * v, .06); n.connect(f); f.connect(g); g.connect(o); n.start(t, Math.random() * .15); n.stop(t + .08);
 }
 // タイトルとメニューで流す音楽：128BPM、Am-F-C-G の4小節ループ（キック・スネア・ハイハット・ベース・アルペジオ・パッド）
 const music = { on: false, timer: null, step: 0, next: 0, bus: null };
@@ -117,8 +100,8 @@ function playStep(v, at = null){ // 足音：ハードはゴム底、クレー�
 }
 // 急に止まる・切り返す時：ハードは「キュッ」、クレーは「ザーッ」と滑る、芝はこする音
 let lastSkid = 0;
-function playSkid(v, at = null, force = false){
-  const a = actx; if (!a || a.state !== 'running' || a.currentTime - lastSkid < (force ? .08 : .22)) return;
+function playSkid(v, at = null){
+  const a = actx; if (!a || a.state !== 'running' || a.currentTime - lastSkid < .22) return;
   lastSkid = a.currentTime;
   const { o, late } = placed(a, at), t = a.currentTime + late, on = footing();
   if (on === 'hard') {

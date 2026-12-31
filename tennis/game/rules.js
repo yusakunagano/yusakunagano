@@ -282,7 +282,7 @@ function hit(p, reach = 1.5){
   p.fromPose = tennisView.swingStart(p);
   p.swing = 0.25; p.st = 0; p.prep = 0; p.serveSwing = false; p.hitPt = tennisView.impact(ball); // ラケットを打点へ寄せる
   if (!p.isHuman && mode === 'singles' && p.char && !lob && Math.random() < stK(p, 'net') * 0.08) p.netRush = true; // 前に出やすい選手は打ったあとネットへ
-  playHit(isSmash ? 1.35 : power || isAirK ? 1.2 : lob || drop || mishit ? .55 : isVolley ? .8 : .85 + Math.min(.25, spd / 130) + (dug > .5 ? .1 : 0), ball, isSmash ? 'serve' : isVolley ? 'volley' : slice || drop ? 'slice' : '');
+  playHit(isSmash ? 1.35 : power || isAirK ? 1.2 : lob || drop || mishit ? .55 : isVolley ? .8 : .85 + Math.min(.25, spd / 130), ball, isSmash ? 'serve' : isVolley ? 'volley' : slice || drop ? 'slice' : '');
   p.label = 0.9;
   for (const q of players) q.cool = 0;
   p.cool = 0.4;
