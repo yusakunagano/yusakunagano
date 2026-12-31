@@ -13,6 +13,32 @@ THREE.ShaderChunk.encodings_fragment=`
   #endif
 `+THREE.ShaderChunk.encodings_fragment;
 
+// 影：足元はくっきり、体や頭の影は離れるほどぼける。shadow.radius には「深さ1あたりのぼけ幅」を入れる。
+{
+  const src=THREE.ShaderChunk.shadowmap_pars_fragment,from=src.indexOf('float getShadow('),to=src.indexOf('vec2 cubeToUV');
+  THREE.ShaderChunk.shadowmap_pars_fragment=src.slice(0,from)+`float getShadow(sampler2D shadowMap,vec2 shadowMapSize,float shadowBias,float shadowRadius,vec4 shadowCoord){
+    shadowCoord.xyz/=shadowCoord.w;
+    float z=shadowCoord.z+shadowBias;vec2 uv=shadowCoord.xy;
+    if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.||z>1.)return 1.;
+    vec2 texel=1./shadowMapSize;
+    float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    float wide=clamp(shadowRadius*.03,2.*texel.x,9.*texel.x),sum=0.,hits=0.;
+    for(int i=0;i<6;i++){
+      float a=float(i)*2.3999632+turn;
+      float d=unpackRGBAToDepth(texture2D(shadowMap,uv+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/6.)*wide));
+      if(d<z){sum+=d;hits+=1.;}
+    }
+    if(hits<.5)return 1.;
+    float soft=clamp((z-sum/hits)*shadowRadius,1.1*texel.x,wide),lit=0.;
+    for(int i=0;i<14;i++){
+      float a=float(i)*2.3999632+turn;
+      lit+=texture2DCompare(shadowMap,uv+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/14.)*soft,z);
+    }
+    return lit/14.;
+  }
+  `+src.slice(to);
+}
+
 const M = (color, opt = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.75, metalness: 0 }, opt));
 
 // ライト：空からの光、影を作る主光、反対側からの照明
@@ -40,11 +66,14 @@ sun.shadow.normalBias=.012;
 // 会場ごとの時間帯。ハードはナイトセッション、クレーは夕方、芝は晴れた午後。
 const MOODS={
   hard:{sky:'night',fog:['#0a1220',46,150],hemi:['#c3d0ee','#6c7f92',.5],
-    key:['#fff1dc',1.5,17,17,-11],rim:['#e2ecff',.72,-15,13,17]},
+    key:['#fff1dc',1.5,17,17,-11],rim:['#e2ecff',.72,-15,13,17],
+    soft:.05,crowd:['#cfdcff',.42,.6,6.2],flash:1},
   clay:{sky:'dusk',fog:['#c7bfcb',60,170],hemi:['#d6d6ec','#a8786a',.9],
-    key:['#ffdcb8',1.45,-20,12.5,7],rim:['#b9c8f5',.55,14,10,-14]},
+    key:['#ffdcb8',1.45,-20,12.5,7],rim:['#b9c8f5',.55,14,10,-14],
+    soft:.034,crowd:['#ffe2cc',.66,.72,6.5],flash:.35},
   grass:{sky:'day',fog:['#cfe3f2',70,140],hemi:['#cfe2ff','#8f9a72',.7],
-    key:['#fff1d6',1.95,-15,23,9],rim:['#c0dbff',.4,6,4,-9]}
+    key:['#fff1d6',1.95,-15,23,9],rim:['#c0dbff',.4,6,4,-9],
+    soft:.022,crowd:['#fff6e6',.9,.55,5.4]}
 };
 // 描画が遅い端末では、解像度→2つ目の影の順に軽くする。効果がなければ（省電力の30fps制限など）元に戻す。
 const frameGuard={time:0,frames:0,level:0,before:0,light:false,off:false};
@@ -65,6 +94,7 @@ function setMood(kind){
   const mood=MOODS[kind];
   setSky(mood.sky);
   rimLight.castShadow=kind==='hard'&&!frameGuard.light;
+  sun.shadow.radius=109*mood.soft/38;rimLight.shadow.radius=59*mood.soft/6.8;
   scene.fog.color.set(mood.fog[0]);scene.fog.near=mood.fog[1];scene.fog.far=mood.fog[2];
   const hue=(target,hex)=>target.set(hex).convertGammaToLinear(2.2);
   hue(skyLight.color,mood.hemi[0]);hue(skyLight.groundColor,mood.hemi[1]);skyLight.intensity=mood.hemi[2];

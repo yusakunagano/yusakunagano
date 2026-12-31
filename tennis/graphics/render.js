@@ -40,13 +40,14 @@ function render3d(){
   // 選手リグの同期
   for (let i = rigs.length - 1; i >= 0; i--) if (!players.includes(rigs[i].p)) { scene.remove(rigs[i].g); rigs[i].label && rigs[i].label.remove(); rigs.splice(i, 1); }
   for (const p of players) if (!rigs.find(r => r.p === p)) rigs.push(buildRig(p));
-  if(!VIEWER){placeCamera(human ? human.x * .45 * viewSign() : 0); replayCamera();camera.updateMatrixWorld();}
+  if(!VIEWER){placeCamera(human ? human.x * .45 * viewSign() : 0); replayCamera();cameraLife(frameDt);camera.updateMatrixWorld();}
   const viewWidth=cv.clientWidth,viewHeight=cv.clientHeight;
   for (const R of rigs) {
     if (state === 'over' && R.p.throwT !== undefined) { R.p.throwT += frameDt; R.p.st += frameDt; } // 試合後の投げつけは、試合の計算が止まっても動かす
     if(!VIEWER||!vw.frozen)updateRig(R);
+    playerEffects(R,Math.max(.001,frameDt));
     if (!replay && (R.p.mv || 0) > .35 && R.gait?.active && R.gait.feet.some(f=>f.landed))
-      playStep((R.p === human ? 1 : .45) * Math.min(1, R.p.mv));
+      playStep(Math.min(1, R.p.mv), R.p);
     if(VIEWER)continue;
     const p = R.p, el = labelFor(R);
     tmpV.copy(R.head.position);tmpV.y+=.36;tmpV.project(camera);
@@ -69,6 +70,7 @@ function render3d(){
     ballBlob.material.opacity = .68/(1+ball.z*1.3); ballBlob.scale.setScalar(1+ball.z*.42);
   }
 
+  ballFx.tick(Math.min(.05,frameDt));
   if(VIEWER)placeCamera(0);
   for(const rig of rigs)playerDetail(rig,camera);
   claySpray.tick(Math.min(.05,frameDt));

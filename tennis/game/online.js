@@ -264,6 +264,7 @@ function hostSendState(now){
 }
 function applySnapshot(m){
   if (!players.length) return;
+  if (m.st === 'dead' && state === 'rally') playCrowd(true, .5);
   state = m.st === 'dead' || m.st === 'rally' || m.st === 'serve' || m.st === 'over' ? m.st : state;
   timer = m.tm; tossing = !!m.to; tossT = m.tt; tossTc = m.tc ?? tossTc; server = m.sv; serveSide = m.ss; faults = m.f;
   score = { pts: [m.sc[0], m.sc[1]], games: [m.sc[2], m.sc[3]], sets: [m.sc[4] || 0, m.sc[5] || 0] };
@@ -272,7 +273,7 @@ function applySnapshot(m){
   m.P.forEach((a, i) => {
     const p = players[i]; if (!p) return;
     p.tx = a[0]; p.ty = a[1]; if (p.x === 0 && p.y === 0) { p.x = a[0]; p.y = a[1]; }
-    if (a[5] < 0.1 && (p.st ?? 9) > 0.3 && (!a[6].startsWith('reach')||a[10]==='フレーム')) playHit(a[10]==='フレーム'?.25:1);
+    if (a[5] < 0.1 && (p.st ?? 9) > 0.3 && (!a[6].startsWith('reach')||a[10]==='フレーム')) playHit(a[10]==='フレーム'?.6:a[6]==='sm'?1.35:a[6][1]==='v'?.8:1,{x:a[0],y:a[1]},a[10]==='フレーム'?'frame':a[6]==='sm'?'serve':a[6][1]==='v'?'volley':/sl$/.test(a[6])?'slice':'');
     p.vxs = a[2]; p.walk = a[3]; p.mv = a[4]; p.st = a[5]; p.shot = a[6]; p.prep = a[7]; p.prepType = a[8]; p.label = a[9]; p.tag = a[10]; p.jumpT = a[11]; p.serveSwing = !!a[12];
     if (p !== human) p.isHuman = !!a[13];
     p.lungeT = a[14]; p.lungeDir = a[15]; p.jumpAmp = a[16]; p.vys = a[17]; p.fallT = a[18]; p.serveForm = a[20]; p.volleyAt = a[21]; if(a[19])p.hitPt=tennisView.impact({x:a[19][0],y:a[19][2],z:a[19][1]-.075});

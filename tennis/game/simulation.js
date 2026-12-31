@@ -179,7 +179,7 @@ function update(dt){
 function stepBall(dt, dead){
   if(ball.frameDrop){
     if(stepFrameDrop(ball,dt) && !dead){
-      playBounce();
+      playBounce(4, ball);
       pointTo(1-lastHitter.team,'フレーム');
     }
     return;
@@ -189,7 +189,7 @@ function stepBall(dt, dead){
   ball.vz -= flightG(ball) * dt; ball.z += ball.vz * dt;
   if (ball.curve && bounces === 0) ball.vx += ball.curve * dt;
   if (!dead && !lastHitter) return;
-  if (dead) { const loud = ball.z <= 0 && ball.vz < -1.2; looseBall(ball, dt); if (loud) playBounce(); return; }
+  if (dead) { const loud = ball.z <= 0 && ball.vz < -1.2 ? -ball.vz * 1.6 : 0; looseBall(ball, dt); if (loud) playBounce(loud, ball); return; }
   // net
   if (prevY * ball.y < 0 || ball.y === 0) {
     if (ball.z < NET_H && Math.abs(ball.x) < DW + 0.9) {
@@ -201,8 +201,9 @@ function stepBall(dt, dead){
   }
   if (ball.z <= 0) {
     ball.z = 0;
+    playBounce(Math.hypot(ball.vz, .4 * Math.hypot(ball.vx, ball.vy)), ball);
     bounceBall(ball, SURF[surf]); ball.spin = null;
-    bounces++; playBounce();
+    bounces++;
     const opp = 1 - lastHitter.team;
     if (bounces === 1) {
       if (isServe) { if (!inServiceBox(ball.x, ball.y, opp)) { fault('アウト'); return; } }

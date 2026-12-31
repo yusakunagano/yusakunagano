@@ -18,7 +18,7 @@ function frameTouch(p){
   lastHitter=p; isServe=false; bounces=0; rallyHits++;
   hitFrom={x:ball.x,y:ball.y};
   p.cool=.4; p.tag='フレーム'; p.label=.85;
-  playHit(.25);
+  playHit(.6, ball, 'frame');
 }
 function stepFrameDrop(b,dt){
   b.x+=b.vx*dt;b.y+=b.vy*dt;
@@ -277,7 +277,7 @@ function hit(p, reach = 1.5){
   p.fromPose = tennisView.swingStart(p);
   p.swing = 0.25; p.st = 0; p.prep = 0; p.serveSwing = false; p.hitPt = tennisView.impact(ball); // ラケットを打点へ寄せる
   if (!p.isHuman && mode === 'singles' && p.char && !lob && Math.random() < stK(p, 'net') * 0.08) p.netRush = true; // 前に出やすい選手は打ったあとネットへ
-  playHit(isSmash || power || isAirK ? 1.3 : lob || drop || mishit ? 0.6 : 1);
+  playHit(isSmash ? 1.35 : power || isAirK ? 1.2 : lob || drop || mishit ? .55 : isVolley ? .8 : .85 + Math.min(.25, spd / 130), ball, isSmash ? 'serve' : isVolley ? 'volley' : slice || drop ? 'slice' : '');
   p.label = 0.9;
   for (const q of players) q.cool = 0;
   p.cool = 0.4;
@@ -321,7 +321,7 @@ function serve(p){
   ball.side = kind === 'kick' ? -Math.sign(ax) * 3 : kind === 'slice' ? Math.sign(ax) * 1.5 : 0;
   ball.curve = ax;
   ball.live = true; lastHitter = p; hitFrom = { x: p.x, y: p.y }; bounces = 0; isServe = true;
-  p.swing = 0.3; p.cool = 0.5; p.shot = 'sm'; p.prepType = 'sm'; p.fromPose = tennisView.servePose(); p.st = 0; p.prep = 0; p.hitPt = tennisView.serveImpact(ball); ball.smash = false; ball.volley = false; p.serveSwing = true; playHit(kind === 'flat' ? 1.3 : 1); ball.spin = kind === 'kick' ? 'kick' : kind === 'slice' ? 'slice' : null; p.label = 1.1; p.tag = kind === 'flat' ? 'フラットサーブ' : kind === 'slice' ? 'スライスサーブ' : kind === 'kick' ? 'キックサーブ' : 'サーブ'; p.jumpT = 0; p.jumpAmp = 0.22;
+  p.swing = 0.3; p.cool = 0.5; p.shot = 'sm'; p.prepType = 'sm'; p.fromPose = tennisView.servePose(); p.st = 0; p.prep = 0; p.hitPt = tennisView.serveImpact(ball); ball.smash = false; ball.volley = false; p.serveSwing = true; playHit(kind === 'flat' ? 1.35 : 1.1, ball, 'serve'); ball.spin = kind === 'kick' ? 'kick' : kind === 'slice' ? 'slice' : null; p.label = 1.1; p.tag = kind === 'flat' ? 'フラットサーブ' : kind === 'slice' ? 'スライスサーブ' : kind === 'kick' ? 'キックサーブ' : 'サーブ'; p.jumpT = 0; p.jumpAmp = 0.22;
   state = 'rally'; showMsg('', 0);
 }
 
@@ -343,11 +343,13 @@ function techAdd(p, k){ if (rec && p && p.isHuman && !online) rec.tech.add(k); }
 function pointTo(team, reason){
   if (state === 'dead') return;
   const winner = lastHitter && lastHitter.team === team; // 相手のミスではない、決めた得点
-  tennisView.cheer(gtime, winner && /エース$/.test(reason) ? 'ACE!' : winner && reason === 'ツーバウンド' ? 'GREAT SHOT!' : ''); // 点が入ったら観客が少し揺れ、看板が光る
+  // ラリーの長さと決まり方で、観客の沸き方が変わる
+  const thrill = Math.min(1, .2 + .05 * Math.min(12, rallyHits) + (winner ? .22 : 0) + (winner && ball.smash ? .12 : 0) + (Math.min(...score.pts) >= 3 ? .1 : 0));
+  tennisView.cheer(gtime, winner && /エース$/.test(reason) ? 'ACE!' : winner && reason === 'ツーバウンド' ? 'GREAT SHOT!' : '', thrill); // 点が入ったら観客が少し揺れ、看板が光る
   const goodPt = !online && team === myTeam() && lastHitter && lastHitter.team === team && (reason === 'サービスエース' || reason === 'ツーバウンド' || reason === 'エース'); // 自分たちのウィナー（相手のミスでの得点は除く）
   if (rec && !online) { if (team === myTeam()) { rec.won++; if (reason === 'サービスエース') rec.tech.add('ace'); } else rec.lost++; }
   state = 'dead'; timer = 1.6; ball.live = false;
-  playCrowd(team === myTeam()); if (goodPt) setTimeout(() => { if (state === 'dead' && (score.pts[0] + score.pts[1]) > 0 && !replay) rpStart(); }, 0); showMsg(reason + '\n' + teamName(team) + 'のポイント' + (team === myTeam() ? '！' : ''), 1.6);
+  playCrowd(team === myTeam(), thrill, !winner); if (goodPt) setTimeout(() => { if (state === 'dead' && (score.pts[0] + score.pts[1]) > 0 && !replay) rpStart(); }, 0); showMsg(reason + '\n' + teamName(team) + 'のポイント' + (team === myTeam() ? '！' : ''), 1.6);
   score.pts[team]++;
   const [a, b] = score.pts;
   if ((a >= 4 || b >= 4) && Math.abs(a - b) >= 2) {

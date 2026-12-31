@@ -51,7 +51,7 @@ function replayFrame(dt){
 function loop(now){
   let dt = Math.min(0.05, (now - last) / 1000); last = now; frameDt = dt;
   const steps = 4;
-  crowdCheer();
+  crowdCheer(); soundArena();
   if (VIEWER) viewerUpdate(dt);
   else if (net.role === 'guest' && online) guestFrame(dt, now);
   else if (replay && replay.wait <= 0) replayFrame(dt);

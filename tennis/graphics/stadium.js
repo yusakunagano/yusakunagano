@@ -1,34 +1,8 @@
 // Blenderで作った小物（観客・線審・ボールパーソン・看板・ネット・ボール・髪型）
-const STAFF = { people: [], crowd: null }; let PROPS = null;
-
-// The head instances already rotate with the spectators. Colour the hairline,
-// ears and shaded sockets in head space and keep a single draw for the stand.
-function spectatorHeads(){
-  const mat=M('#ffffff',{roughness:.94});
-  mat.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec4 spectator;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      spectator=vec4(position*10.,fract(dot(instanceMatrix[3].xz,vec2(1.416,3.19))));
-    `);
-    shader.fragmentShader='varying vec4 spectator;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec3 p=spectator.xyz;
-      float seed=spectator.w;
-      float brow=.13-.35*p.z-.28*abs(p.x)+.14*seed;
-      float crown=smoothstep(brow-.1,brow+.04,p.y);
-      vec3 hair=mix(vec3(.035,.026,.023),vec3(.26,.136,.06),seed*seed);
-      if(seed>.75)hair=vec3(.32,.30,.29);
-      if(seed>.86)hair=seed>.929?vec3(.74,.72,.69):vec3(.064,.107,.157);
-      float shadow=.26*(1.-smoothstep(.0,.25,abs(p.y-.08)))*smoothstep(.33,.76,-p.z);
-      diffuseColor.rgb=mix(diffuseColor.rgb*(.97-shadow),hair,crown);
-    `);
-  };
-  return mat;
-}
+const STAFF = { people: [] }; let PROPS = null;
 
 function applyProps(){
   const o = n => PROPS.getObjectByName(n), geoOf = n => { let g = null; o(n).traverse(m => { if (m.isMesh && !g) g = m.geometry; }); return g; };
-  if (STAFF.crowd) { STAFF.crowd[0].geometry = geoOf('SpecBody'); STAFF.crowd[1].geometry = geoOf('SpecHead'); }
   for (const P of STAFF.people) { const src = o(P.kind === 'judge' ? 'Judge' : 'Kid').clone(); src.traverse(m => { if (!m.isMesh) return; m.castShadow = true;
       m.material = { Top: P.top, Low: P.low, Skin: P.sk, Cap: P.kind === 'judge' ? M('#e8e2d0') : P.top, Chair: M('#3a3f45'), Shoe: M('#f2f2f2') }[m.material.name] || m.material; });
     while (P.g.children.length) P.g.remove(P.g.children[0]); P.g.add(src); }
@@ -46,8 +20,9 @@ function applyProps(){
   wall(sideX * 2 + 0.3, 0, backZ, 0); wall(HL * 2 + 8.4, -sideX, 0, Math.PI / 2); wall(HL * 2 + 8.4, sideX, 0, Math.PI / 2);
   // 観客席：コートを四方から囲むすり鉢状のスタジアム（濃い緑の段に、ぎっしりの観客）
   const standMat = M('#5f7068'), standMat2 = M('#516159'); // グレーと濃い緑の間
-  const AISLE_X = [-13, -6, 6, 13], AISLE_Z = [-12, -5, 5, 12], rows = 16, RH = 0.55, RD = 0.78, bodies = [], heads = [];
+  const AISLE_X = [-13, -6, 6, 13], AISLE_Z = [-12, -5, 5, 12], rows = 16, RH = 0.55, RD = 0.78, bodies = [], groups = [];
   const addStand = (cx, cz, len, ry, nr = rows) => {
+    const people = []; groups.push(people);
     for (let r = 0; r < nr; r++) {
       const st = new THREE.Mesh(new THREE.BoxGeometry(len + r * RD * 2, RH, RD), r % 2 ? standMat : standMat2); // 上の段ほど長く（角がつながる）
       const off = RD * r + 0.6, y = 1.1 + r * RH;
@@ -59,7 +34,7 @@ function applyProps(){
         const t = -L / 2 + 0.24 + k * 0.48 + (Math.random() - .5) * 0.08;
         const px = cx - dx + Math.cos(ry) * t, pz = cz - dz - Math.sin(ry) * t;
         if (Math.abs(Math.sin(ry)) < 0.5 ? AISLE_X.some(a => Math.abs(px - a) < 0.6) : AISLE_Z.some(a => Math.abs(pz - a) < 0.6)) continue; // 通路の階段には座らせない
-        const seatY=y+(Math.random()-.5)*.12, turn=ry+Math.PI+(Math.random()-.5)*.55; bodies.push([px,seatY+.2,pz,turn]);heads.push([px,seatY+.5,pz,turn]);
+        const seatY=y+(Math.random()-.5)*.12, turn=ry+Math.PI+(Math.random()-.5)*.55; bodies.push([px,seatY+.2,pz,turn]);people.push([px,y+.04,pz,turn+Math.PI]);
       }
     }
   };
@@ -108,15 +83,7 @@ function applyProps(){
     seats.setMatrixAt(i,m);seats.setColorAt(i,new THREE.Color(i%5?'#244361':'#315577'));
   });
   scene.add(seats);
-  const bodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.42, 0.26), M('#ffffff'), bodies.length);
-  const headIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), spectatorHeads(), heads.length);
-  const mtx = new THREE.Matrix4(), col = new THREE.Color();
-  const shirtCols = ['#f6f6f4', '#ffffff', '#ece8df', '#dfe5ec', '#1f2227', '#2b303a', '#23304d', '#3b4a66', '#4f78b4', '#8fb0d2', '#b9c3cc', '#8b8f94', '#c9b897', '#e3d6b8', '#a8433f', '#d7b24a', '#5d7a5c', '#b98a94', '#6d5a4c', '#f0dcd0']; // 白・黒・紺を多めに、ところどころ明るい色
-  const skinCols = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-  const qy = new THREE.Quaternion(), one = new V3(1, 1, 1);
-  bodies.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0]).lerp(new THREE.Color('#4a4a55'),.16).multiplyScalar(.62+Math.random()*.3)); });
-  heads.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); headIM.setMatrixAt(i, mtx); headIM.setColorAt(i, col.set(skinCols[(Math.random() * skinCols.length) | 0]).multiplyScalar(.88)); });
-  scene.add(bodyIM, headIM); STAFF.crowd = [bodyIM, headIM]; STAFF.crowdBase = { bodies, heads, ph: bodies.map(() => Math.random() * 6.28), amp: bodies.map(() => 0.4 + Math.random() * 0.6) };
+  buildCrowd(groups);
   // コートのまわりの人：線審（いすに座る）とボールパーソン（しゃがむ）
   { const skinC = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
     const person = (x, z, kind) => { const g = new THREE.Group(), sk = M(skinC[(Math.random() * 5) | 0]);
@@ -285,21 +252,6 @@ function applyProps(){
 }
 
 dressVenue(surf);
-
-// 点が入った時の観客：1.6秒ほど、ひとりひとり少しずつずれて体を上下・左右に揺らす
-const cheerTilt=new THREE.Quaternion(),cheerAxis=new V3(0,0,1);
-let _cm, _cq, _cv, _c1, _cy;
-function crowdCheer(){
-  if (!_cm) { _cm = new THREE.Matrix4(); _cq = new THREE.Quaternion(); _cv = new THREE.Vector3(); _c1 = new THREE.Vector3(1, 1, 1); _cy = new THREE.Vector3(0, 1, 0); }
-  const C = STAFF.crowd, B = STAFF.crowdBase; if (!C || !B || STAFF.cheerT == null) return;
-  const t = gtime - STAFF.cheerT, D = 1.6, done = t > D, f = done ? 0 : Math.sin(Math.PI * Math.min(1, t / D)) ;
-  B.bodies.forEach((b, i) => { const a = B.amp[i] * f, up = Math.max(0, Math.sin(t * 11 + B.ph[i])) * 0.13 * a, sw = Math.sin(t * 7 + B.ph[i]) * 0.12 * a;
-    _cq.setFromAxisAngle(_cy,b[3]).multiply(cheerTilt.setFromAxisAngle(cheerAxis,sw));
-    C[0].setMatrixAt(i, _cm.compose(_cv.set(b[0], b[1] + up, b[2]), _cq, _c1));
-    const h = B.heads[i]; C[1].setMatrixAt(i, _cm.compose(_cv.set(h[0] + Math.cos(b[3]) * sw * 0.25, h[1] + up, h[2] - Math.sin(b[3]) * sw * 0.25), _cq, _c1)); });
-  C[0].instanceMatrix.needsUpdate = C[1].instanceMatrix.needsUpdate = true;
-  if (done) STAFF.cheerT = null; // 元の位置に戻したら止める
-}
 
 // Distant trees: bake four branching silhouettes into a single cutout atlas.
 // Keep separate rows in world space for parallax when the camera moves.
