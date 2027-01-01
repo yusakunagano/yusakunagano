@@ -820,7 +820,11 @@ function updateRig(R){
   const airK=airForehand(p);
   const airStraight = !airK && bigJump && jt0 > 0.05 && jt0 < 0.63;
   const landK = bigJump && jt0 >= 0.63 && jt0 < 1.0 ? Math.sin(Math.PI * (jt0 - 0.63) / 0.37) * 0.3 : 0;
-  p.swK=(p.swK||0)+((receiving0?1:state==='dead'||state==='serve'&&!serviceFeet?.45:0)-(p.swK||0))*(1-Math.exp(-3.5*motionDt));
+  // 前衛はサーブを待つ間は揺れず、腰を深く落としてじっと構える
+  const netWait=state==='serve'&&p.role==='front';
+  p.lowK=(p.lowK||0)+((netWait?1:0)-(p.lowK||0))*(1-Math.exp(-(netWait?6:7)*motionDt));
+  pose.bend+=.13*p.lowK*idle;
+  p.swK=(p.swK||0)+((netWait?0:receiving0?1:state==='dead'||state==='serve'&&!serviceFeet?.45:0)-(p.swK||0))*(1-Math.exp(-3.5*motionDt));
   R.swayT=(R.swayT??Math.random()*6)+motionDt*2.75; // レシーブの構え：足を着けたまま、左右へゆらゆら体重を移す
   const swayT = R.swayT, lull=Math.sin(swayT)*idle*p.swK, sway = lull * 0.19 + Math.sin(gtime * 5.2 + p.team * 1.7) * 0.07 * idle * (p.ftK || 0); // レシーブの構え：左右にゆっくり体重を移す
   const gait=courtSteps(R,!serviceFeet && !EDITOR && onCourt && jt0>.71 &&
@@ -833,7 +837,7 @@ function updateRig(R){
   R.counter=(R.counter||0)+(torsion-(R.counter||0))*(1-Math.exp(-motionDt*32));
   const counter=R.counter*(1-(cp.rally?.drive||0));
   pose.tw+=counter;
-  const breathing=idle*(1-(p.prep||0))*(serviceFeet||cp.rally?0:1)*Math.sin(gtime*3.8+1.7*p.team);
+  const breathing=(1-.8*p.lowK)*idle*(1-(p.prep||0))*(serviceFeet||cp.rally?0:1)*Math.sin(gtime*3.8+1.7*p.team);
   pose.bend+=.026*breathing;
   // A small rise between footfalls, fading under braking and before contact.
   const rebound=gait&&!cp.rally&&st0>.85
@@ -857,7 +861,7 @@ function updateRig(R){
   R.strideY=(R.strideY??strideY)+(strideY-(R.strideY??strideY))*(1-Math.exp(-motionDt*32));
   // Come up on the toes for a high contact.
   const rise=gait||serviceFeet||jt0<1?0:Math.max(0,cp.rally?.level||0)*(cp.rally?.drive||0);
-  const bob = (wait.y+(wideOK?.055:.02))*waitK+hop-cushion-landK-(R.sink||0)+.05*rise+.028*spring + (serviceFeet?strideY:R.strideY) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
+  const bob = (wait.y+(wideOK?.055:.02))*waitK+hop-cushion-landK-(R.sink||0)+.05*rise+.028*spring + (serviceFeet?strideY:R.strideY) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK * (1-p.lowK) - .105*p.lowK*idle - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
   const spineLength=p.char?.id==='mederer'&&!p.classic ? .046 : 0;
   // Keep the peak shoulder height matched to the toss as trunk length varies.
   const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-spineLength*hsc-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
