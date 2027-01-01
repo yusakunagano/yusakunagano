@@ -587,9 +587,39 @@ function courtSteps(R,enabled,h,sg,hand,shuffle,dt){
   }
   return g;
 }
+// 待っている間の足踏み：足を交互に小さく踏みかえ、ときどき両足で軽くはずむ。
+// goal＝動きの大きさ（0で止まる）、rate＝1秒あたりの歩数。足の位置は、その足が浮いている間だけ変わる。
+function waitSteps(R,goal,rate,dt){
+  const w=R.wait??={k:0,t:0,left:5,hop:false,feet:[0,1].map(()=>({x:0,z:0,fx:0,fz:0,tx:0,tz:0,y:0,roll:0})),x:0,y:0,turn:0};
+  w.k+=(goal-w.k)*(1-Math.exp(-dt*(goal<w.k?17:11)));
+  if(w.k<.004&&!goal){w.k=w.x=w.y=w.turn=0;for(const f of w.feet)f.x=f.z=f.y=f.roll=f.tx=f.tz=f.fx=f.fz=0;return w;}
+  const was=Math.floor(w.t);
+  w.t+=dt*rate*(w.hop?.92:1);
+  const beat=Math.floor(w.t),u=w.t-beat,i=beat%2;
+  if(beat!==was){
+    if(--w.left<=0){w.hop=!w.hop;w.left=w.hop?2+Math.floor(Math.random()*2):5+Math.floor(Math.random()*6);}
+    w.size=.8+.4*Math.random();
+    w.feet.forEach((f,n)=>{f.fx=f.x;f.fz=f.z;if(!w.hop&&n===i){f.tx=(Math.random()-.5)*.075;f.tz=(Math.random()-.5)*.11;}});
+  }
+  const size=w.size||1;
+  w.feet.forEach((f,n)=>{
+    const s=Math.min(1,u/.74),arc=Math.sin(Math.PI*s),on=w.hop||n===i;
+    if(on){f.x=f.fx+(f.tx-f.fx)*serveEase(s);f.z=f.fz+(f.tz-f.fz)*serveEase(s);}
+    // かかとから浮かせ、つま先で着く。支えている足も母指球に乗る
+    f.y=on?(w.hop?.060:.105)*size*arc*arc:0;
+    f.roll=.10+(on?(w.hop?.26:.46)*arc:0);
+  });
+  const side=(i===0?1:-1)*Math.sin(Math.PI*u),push=Math.sin(Math.PI*Math.min(1,u/.74));
+  const ease=1-Math.exp(-dt*26);
+  w.x+=((w.hop?0:.050*side)-w.x)*ease;
+  w.y+=((w.hop?.078*size*push-.030:-.006-.024*Math.cos(2*Math.PI*u))-w.y)*ease;
+  w.turn+=((w.hop?0:.035*side)-w.turn)*ease;
+  return w;
+}
 function placeStep(g,i,foot,toe,h,side,p){
   const f=g.feet[i],flight=f.flight;
   f.landed=false;f.roll=0;
+  if(!flight)f.point.y+=(.05*h-f.point.y)*(1-Math.exp(-30*g.dt)); // 足踏みの途中で走り出しても、残った足はすぐ着く
   if(flight?.cut){
     flight.wait=(flight.wait||0)-g.dt;
     if(flight.wait<=0){
@@ -792,7 +822,7 @@ function updateRig(R){
   const airK=airForehand(p);
   const airStraight = !airK && bigJump && jt0 > 0.05 && jt0 < 0.63;
   const landK = bigJump && jt0 >= 0.63 && jt0 < 1.0 ? Math.sin(Math.PI * (jt0 - 0.63) / 0.37) * 0.3 : 0;
-  const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = Math.sin(swayT) * 0.14 * idle * rK + Math.sin(gtime * 5.2 + p.team * 1.7) * 0.07 * idle * (p.ftK || 0); // レシーブの構え：左右にゆっくり体重を移す
+  const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = Math.sin(swayT) * 0.14 * idle * rK * (1-.5*(R.wait?.k||0)) + Math.sin(gtime * 5.2 + p.team * 1.7) * 0.07 * idle * (p.ftK || 0); // レシーブの構え：左右にゆっくり体重を移す
   const gait=courtSteps(R,!serviceFeet && !EDITOR && onCourt && jt0>.71 &&
     (p.fallT??9)>=FALL_T && (p.lungeT??9)>.65,hsc,sg,hand,cp.shuffle||0,motionDt);
   // Drive the pelvis and shoulders from opposite phases of the actual swing foot.
@@ -811,17 +841,23 @@ function updateRig(R){
   // One split step per incoming shot, with a soft knee bend on landing.
   const incoming=VIEWER&&p.previewContact?vw.t-.16:
     state==='rally'&&lastHitter?lastHitter.team!==p.team?lastHitter.st:
-      -Math.min(...players.map(o=>o.team===p.team?9:contactIn(o)??9)):9;
+      -Math.min(...players.map(o=>o.team===p.team?9:contactIn(o)??9)):
+    state==='serve'&&tossing&&p.team!==server?tossT-tossTc:9;
   const split=st0>.8 && jt0>.85 && (p.lungeT??9)>.8 && (p.fallT??9)>=FALL_T && !cp.rally && incoming>-.11 && incoming<.42
     ? Math.max(idle,1-serveEase(((gait?.speed||0)-1.4)/1.7))*serveEase(1.35-1.35*(p.prep||0)) : 0;
   // Leave the ground just before the strike and land as the ball's direction is clear.
   const hop=split ? .072*split*Math.max(0,1-((incoming-.012)/.121)**2) : 0;
   const cushion=split ? .085*split*serveEase((incoming-.115)/.075)*(1-serveEase((incoming-.2)/.2)) : 0;
+  // 相手が打つ直前には両足をそろえ、スプリットステップへつなげる。自分が構え始めたら止める。
+  const free=!VIEWER&&!EDITOR&&!playback&&!gait&&!serviceFeet&&!cp.rally&&!split&&st0>.62&&jt0>.85&&(p.lungeT??9)>.8&&(p.fallT??9)>=FALL_T;
+  const waitGoal=!free?0:(state==='rally'?1:state==='serve'?.9:state==='dead'?.3:0)*(1-serveEase((p.prep||0)/.25));
+  const wait=waitSteps(R,waitGoal,(state==='rally'?3.3:state==='serve'?2.8:1.7)*(R.pace??=.93+.14*Math.random()),motionDt),waitK=wait.k;
+  pose.tw+=hand*wait.turn*waitK;
   const strideY=gait?rebound-gait.down:Math.abs(Math.sin(ph))*.04*mv;
   R.strideY=(R.strideY??strideY)+(strideY-(R.strideY??strideY))*(1-Math.exp(-motionDt*32));
   // Come up on the toes for a high contact.
   const rise=gait||serviceFeet||jt0<1?0:Math.max(0,cp.rally?.level||0)*(cp.rally?.drive||0);
-  const bob = hop-cushion-landK-(R.sink||0)+.05*rise+.028*spring + (serviceFeet?strideY:R.strideY) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
+  const bob = (wait.y+(wideOK?.055:.02))*waitK+hop-cushion-landK-(R.sink||0)+.05*rise+.028*spring + (serviceFeet?strideY:R.strideY) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
   const spineLength=p.char?.id==='mederer'&&!p.classic ? .046 : 0;
   // Keep the peak shoulder height matched to the toss as trunk length varies.
   const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-spineLength*hsc-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
@@ -886,7 +922,7 @@ function updateRig(R){
   // skeleton. The contact constraints still use court coordinates.
   const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG+(.008*breathing+spineLength)*THREE.MathUtils.smoothstep(u,.78,1.18); a += (sway * hand + hand * (pose.sd || 0)) * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
     const weight=noBob?0:THREE.MathUtils.smoothstep(u,0,1.25);
-    return new V3(p.x+stepX*weight+rx*a2*hsc+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+stepZ*weight+fz*(f2+(med?0:.16*drive))*hsc+(shift?shift*gait.dz:0)); };
+    return new V3(p.x+stepX*weight+rx*a2*hsc+(noBob?0:sg*hand*wait.x*waitK*hsc*(1-.35*Math.min(1,Math.max(0,u-.9))))+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+stepZ*weight+fz*(f2+(med?0:.16*drive))*hsc+(shift?shift*gait.dz:0)); };
   // Match the position that simulation.js commits at the end of the fall.
   const getUp=ft>.72&&ft<FALL_T?Math.sin(1.105)-Math.sin(fallK*1.105):0;
   const W = !fallK && !getUp ? W0 : (a,f,u,noBob)=>{
@@ -1388,7 +1424,7 @@ function updateRig(R){
     const hip=W(la*Math.cos(pivot),-la*Math.sin(pivot),.75);
     const ff = (gait?0:stride*k) + (i === 0 ? (pose.sl || 0) : (pose.sr || 0)), fu = Math.max(0, Math.sin(ph) * k) * lift + (i === 1 ? (pose.kr || 0) : (pose.kl || 0));
     const ssw = cp.sideStep && !gait ? 1.4 + 0.9 * Math.sin(ph) : 0; // サイドステップ：足を開いて閉じる
-    const wide = 1.15 + (wideOK ? 3.2 : 2.2) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
+    const wide = (1.15 + (wideOK ? 3.2 : 2.2) * idle + 1.0 * rK)*(1-(wideOK?.42:.15)*waitK) + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
     const lstep = lean && Math.sign(la) === Math.sign(lean) ? Math.abs(lean) * 0.45 : 0; // 傾けた側の足を大きく踏み出す
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
     const foot = W(la * wide + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
@@ -1418,6 +1454,20 @@ function updateRig(R){
     // Anchor the shoe sole to the playing surface and the ankle to the heel cup.
     const side=Math.sign(la)*hand;
     let toe=heading(0)-side*(.09+.22*idle+.085*cp.sideStep);
+    const tap=wait.feet[i];
+    if(!gait&&waitK){foot.x+=tap.x*waitK*hsc;foot.z+=tap.z*waitK*hsc;foot.y+=tap.y*waitK*hsc;}
+    // 走っている途中でポイントが終わったら、片足ずつ踏み直して立ち姿へ戻る
+    const last=R.lastFeet?.[i];
+    if(!gait&&R.ran&&state==='dead'&&!cp.rally&&last&&Math.hypot(last.x-foot.x,last.z-foot.z)<1.1*hsc)
+      (R.regroup??=[])[i]={x:last.x-foot.x,z:last.z-foot.z,y:Math.max(0,last.y-foot.y),t:-.13*i};
+    const back=R.regroup?.[i];
+    if(back&&!gait&&state==='dead'&&back.t<.27){
+      back.t+=motionDt;
+      const s=Math.max(0,Math.min(1,back.t/.27)),far=Math.min(1,Math.hypot(back.x,back.z)/.25);
+      foot.x+=back.x*(1-serveEase(s));foot.z+=back.z*(1-serveEase(s));
+      foot.y+=.085*hsc*far*Math.sin(Math.PI*s)+back.y*(1-serveEase((back.t+.13*i)/.1));
+    }else if(back)R.regroup[i]=null;
+    (R.lastFeet??=[])[i]=foot;
     if(gait)toe=placeStep(gait,i,foot,toe,hsc,side,p);
     else if(R.gait)R.gait.feet[i]={point:foot.clone(),toe};
     foot.y+=hop*hsc;
@@ -1486,7 +1536,7 @@ function updateRig(R){
     // bounds are measured from the heel, forefoot and toe of shoe.glb.
     const stepping=gait?.feet[i],shoe=R.shoes[i],size=R.kW;
     const heelTurn=med&&!gait&&i===1?med.pivot:0;
-    const roll=(stepping?.roll||0)+.43*heelTurn+.36*rise*(i===1?1:.55)+weightShift(R,i,cp.rally,!gait&&!serviceFeet&&jt0>.85,!!med,foot.y/hsc-.05);
+    const roll=(stepping?.roll||0)+(gait?0:tap.roll*waitK)+.43*heelTurn+.36*rise*(i===1?1:.55)+weightShift(R,i,cp.rally,!gait&&!serviceFeet&&jt0>.85,!!med,foot.y/hsc-.05);
     const sn=Math.sin(roll),cs=Math.cos(roll);
     const clearance=Math.max(.054*cs+.043*sn,.047*cs+.114*sn,
       .043*cs+.128*sn,.027*cs+.158*sn,.048*cs-.059*sn);
@@ -1535,6 +1585,7 @@ function updateRig(R){
     contact.material.opacity=.88*Math.exp(-17*gap);
   });
 
+  R.ran=!!gait;
   {
     const was=R.sink||0,goal=THREE.MathUtils.clamp(over>-1?was+over/hsc:0,0,gait?.3-.2*serveEase((gait.speed-1)/2.4):.3);
     R.sink=was+(goal-was)*(1-Math.exp(-motionDt*(goal>was?55:9)));
