@@ -220,7 +220,7 @@ function applyProps(){
       padding.material.color.set(clay?'#14372f':lawn?'#164536':'#163651');
       if(clay&&!gallery){gallery=clayGallery();gl.scene.add(gallery);}
       if(gallery)gallery.visible=clay;
-      const clayColors={Floor:'#864e38',Wall:'#10362d',Steel:'#45494a',StepA:'#4b4947',StepB:'#424340',Concrete:'#aa9c8c',Aisle:'#938577'};
+      const clayColors={Floor:'#625f53',Wall:'#10362d',Steel:'#45494a',StepA:'#4b4947',StepB:'#424340',Concrete:'#aa9c8c',Aisle:'#938577'};
       for(const [mat,regular] of finishes){
         const tint=lawn?colors[mat.name]:clay?clayColors[mat.name]:regular;
         mat.color.set(tint);mat.emissive.set(tint).multiplyScalar(.16);

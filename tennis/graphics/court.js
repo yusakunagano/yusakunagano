@@ -95,6 +95,7 @@ function courtFinish(material,line=false){
       +shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 used=texture2D(wearMap,courtPos/vec2(${WEAR_W.toFixed(1)},${WEAR_H.toFixed(1)})+.5).rgb;
+      float courtSide=max(step(${DW.toFixed(3)},abs(courtPos.x)),step(${HL.toFixed(3)},abs(courtPos.y))); // 1＝コートの外側
       float relief=used.r-.5;
       float clayOn=step(.5,wearMode)*step(wearMode,1.5);
       ${line?`
@@ -102,7 +103,7 @@ function courtFinish(material,line=false){
       float dusty=clayOn*clamp(.13+used.g*.85+max(0.,-relief)*1.5,0.,.82);
       diffuseColor.rgb=mix(diffuseColor.rgb,dustColor,dusty);`:`
       diffuseColor.rgb*=1.+relief*mix(.55,.95,clayOn);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.775,0.51,0.36),clayOn*used.g*.42);`}
+      diffuseColor.rgb=mix(diffuseColor.rgb,courtSide>.5?vec3(.63,.59,.49):vec3(.775,.51,.36),clayOn*used.g*.42);`}
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       if(wearMode<.5)roughnessFactor=clamp(roughnessFactor-relief*.5,.3,1.);
@@ -136,7 +137,7 @@ function applySurface(){
     m.material.map = t.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set(...rep);
     if(surf==='clay'){
       const {width,height}=m.geometry.parameters;
-      m.material.color.set(m===courtIn?'#a45c3c':'#9b5537');
+      m.material.color.set(m===courtIn?'#a45c3c':'#7a7563');
       m.material.map.repeat.set(width/2.7,height/2.7);
       m.material.map.offset.set(-width/5.4,-height/5.4);
     }
