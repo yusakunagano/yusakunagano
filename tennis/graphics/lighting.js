@@ -6,9 +6,16 @@ THREE.ShaderChunk.lights_physical_fragment=`
 `+THREE.ShaderChunk.lights_physical_fragment;
 THREE.ShaderChunk.encodings_fragment=`
   #ifdef STANDARD
-    vec3 film=max(gl_FragColor.rgb,0.)*.92;
-    film=clamp(film*(2.51*film+.03)/(film*(2.43*film+.59)+.14),0.,1.);
-    film=mix(vec3(dot(film,vec3(.25,.65,.1))),film,.88);
+    // 色ごとにカーブをかけると原色に寄るので、明るさにかけた結果と半分ずつ混ぜる。
+    // 仕上げに全体の彩度を下げ、とくに鮮やかな色ほど強く抑える（中継映像の色に近づける）。
+    vec3 film=max(gl_FragColor.rgb,0.)*.80;
+    const vec3 eye=vec3(.25,.65,.1);
+    float lum=max(dot(film,eye),.0001);
+    vec3 each=film*(2.51*film+.03)/(film*(2.43*film+.59)+.14);
+    vec3 whole=film/lum*(lum*(2.51*lum+.03)/(lum*(2.43*lum+.59)+.14));
+    film=clamp(mix(each,whole,.5),0.,1.);
+    float chroma=max(film.r,max(film.g,film.b))-min(film.r,min(film.g,film.b));
+    film=mix(vec3(dot(film,eye)),film,.84-.26*smoothstep(.12,.6,chroma));
     gl_FragColor.rgb=pow(film,vec3(1./2.2));
   #endif
 `+THREE.ShaderChunk.encodings_fragment;
@@ -68,8 +75,8 @@ const MOODS={
   hard:{sky:'night',fog:['#0a1220',46,150],hemi:['#c3d0ee','#6c7f92',.5],
     key:['#fff1dc',1.5,17,17,-11],rim:['#e2ecff',.72,-15,13,17],
     soft:.05,crowd:['#cfdcff',.42,.6,6.2],flash:1},
-  clay:{sky:'dusk',fog:['#c7bfcb',60,170],hemi:['#d6d6ec','#a8786a',.9],
-    key:['#ffdcb8',1.45,-20,12.5,7],rim:['#b9c8f5',.55,14,10,-14],
+  clay:{sky:'dusk',fog:['#c7bfcb',60,170],hemi:['#d6d6ec','#9c7d68',.9],
+    key:['#ffe2c2',1.45,-20,12.5,7],rim:['#b9c8f5',.55,14,10,-14],
     soft:.034,crowd:['#ffe2cc',.66,.72,6.5],flash:.35},
   grass:{sky:'day',fog:['#cfe3f2',70,140],hemi:['#cfe2ff','#8f9a72',.7],
     key:['#fff1d6',1.95,-15,23,9],rim:['#c0dbff',.4,6,4,-9],

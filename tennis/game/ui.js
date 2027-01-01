@@ -123,7 +123,7 @@ function updateMatchUI(){
         const level=Math.round((q.stam??1)*100);
         if(bar.dataset.level===String(level))return;
         bar.dataset.level=level;bar.style.width=level+'%';
-        bar.style.background=level>60?'#4ade80':level>30?'#facc15':'#ef4444';
+        bar.style.background=level>60?'#8dbd9c':level>30?'#d6bd66':'#c9604f';
       });
     }
     const key=[mt,server,faults,a,b,...sets,...score.games,nm(mt),nm(ot)].join('/');
