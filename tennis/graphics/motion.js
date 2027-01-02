@@ -1018,6 +1018,7 @@ function updateRig(R){
     const tracking=cp.rally||serviceFeet||p.prep>.1;
     R.head.userData.lid.value=tracking?0:serveEase(elapsed/.06)*(1-serveEase((elapsed-.07)/.094));
   }
+  animateFace(R);
   if(R.band){
     R.band.position.set(0,.059*R.kW,.004).applyQuaternion(R.head.quaternion).add(R.head.position);
     R.band.quaternion.copy(R.head.quaternion);

@@ -285,8 +285,10 @@ function skinResponse(mt,rig){
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor-.20*sweat*(.4+bead)+.12*blotch,.2,1.);
-      `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('(muscle*.8+vein*.0007+blotch*.0005*middle+pore*.00018)','1.0'))
-      .replace('#include <tonemapping_fragment>',skinHighlight);
+      `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('(muscle*.8+vein*.0007+blotch*.0005*middle+pore*.00018*limb)','1.0'))
+      .replace('#include <tonemapping_fragment>',`
+        // あごの下へ、胸と地面から返る光。
+        gl_FragColor.rgb+=diffuseColor.rgb*vec3(.15,.115,.10)*(1.-limb)*smoothstep(1.39,1.47,bindPos.y);`+skinHighlight);
   };
 }
 // 布のしわの模様。くり返してつながる1枚に、高さと傾きを入れておく（近くでもなめらかで、計算も軽い）。

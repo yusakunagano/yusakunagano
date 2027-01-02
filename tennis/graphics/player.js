@@ -149,7 +149,8 @@ function sweatBand(color){
   return new THREE.Mesh(g,mat);
 }
 function applyHair(R){
-  if(R.blendHair||!R.head)return;
+  if(R.blendHair||!R.head||window.HUMAN&&!R.body)return;
+  if(sculptHead(R))return;
   const ch=R.p.char||{},style=ch.id==='mederer'&&!R.p.classic?'swept':ch.hair||'short';
   R.hairStyle=style;
   const mat=M(ch.hairC||'#473126',{vertexColors:true,side:THREE.DoubleSide,roughness:.68,map:hairFibers(),alphaTest:.38});
@@ -356,11 +357,12 @@ function portraitMap(ch,skin){
 // Reuse the same materials, textures, transforms and animation at both distances.
 function playerDetail(rig,cam){
   const ch=rig.p.char;
-  if(!rig.scalp||!ch)return;
+  if(!rig.scalp&&!rig.strands||!ch)return;
   const distance=cam.position.distanceToSquared(rig.head.position);
   const far=distance>(rig.head.userData.far?49:81);
   if(far===!!rig.head.userData.far)return;
   rig.head.userData.far=far;
+  if(rig.head.userData.sculpted){const [c,shape,style]=rig.hairKit;rig.strands.geometry=hairStrands(c,shape,style,far);return;}
   rig.scalp.geometry=hairShape(rig.hairStyle,!!ch.band,far);
   if(rig.knot)rig.knot.geometry=hairShape('knot',false,far);
   if(rig.head.userData.hasPortrait)rig.head.geometry=portraitGeo(HEAD_GEO,ch,far);
@@ -442,7 +444,7 @@ if(!humanHand){
 }
 let HEAD_MODEL = false; // Blenderで作った頭（あご・頬骨・鼻・耳が一体）
 try { if (THREE.GLTFLoader && window.HEAD_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HEAD_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { let geo = null; gl.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry; }); if (!geo) return;
-  HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head) { R.head.geometry = geo; const ready=R.head.userData.onHeadReady; if(ready){ready(geo);delete R.head.userData.onHeadReady;} const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
+  HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head && !R.head.userData.sculpted) { R.head.geometry = geo; const ready=R.head.userData.onHeadReady; if(ready){ready(geo);delete R.head.userData.onHeadReady;} const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
 // Bake the shade of the lacing channel, ankle opening, heel counter and
 // two-part outsole into the shared shoe vertices. No extra material passes.
 function finishShoe(model){
@@ -518,6 +520,7 @@ function buildRig(p){
   }
   if(ch.photo && portraitFit[ch.id] && PHOTO_FACE){
     const applyPortrait=map=>{
+      if(head.userData.sculpted)return;
       if(!map){head.getObjectByName('features').visible=true;return;}
       const mat=M('#f3ded1',{map,vertexColors:true,roughness:.58,emissive:'#f3ded1',emissiveMap:map,emissiveIntensity:.08});
       // Eyelid shading uses the calibrated eye line in the player's own portrait.

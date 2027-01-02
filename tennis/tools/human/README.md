@@ -25,3 +25,8 @@
 | post.py、hand.py、bundle.py | 仕上げ、手、書き出し |
 | crowd.py、staff.py | 観客の絵、コートのまわりの人 |
 | look.py | 確認用の画像 |
+
+## 選手の頭（models/face.js）
+
+`MPFB2=<mpfb2>/src/mpfb/data python3 head.py` が、MakeHuman（CC0）の頭の形と表情の変形を選手ごとに書き出します。
+顔立ちの調整は `head.py` の `LOOK`、髪型は `graphics/face.js` の `HAIR_CUTS` にあります。
