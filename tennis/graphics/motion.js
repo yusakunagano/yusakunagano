@@ -796,7 +796,17 @@ function updateRig(R){
   const pose = { h: sm.h, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp, wr: sm.wr, wl: sm.wl, er: sm.er, el: sm.el, wf: sm.wf, setBV:sm.setBV, finishBV:sm.finishBV, sd: sm.sd };
   if (!tl) sm.l = [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1];
   const hand = p.lefty ? -1 : 1, hsc = (p.char ? p.char.h : 1.8) / 1.8; // 左利きは左右反転、身長で大きさを変える
-  const yaw = sm.yaw + hand * (pose.yw || 0); // 体全体（足ごと）の向き：フォアは右向き、バックは左向き
+  // 選手の立ち位置が移された時と、リプレイの出入りでは、前の姿勢を引きずらない。
+  {
+    const at=R.jumpAt;
+    if(!at||Math.hypot(p.x-at.x,p.y-at.y)>.6||at.playback!==playback)R.jumps={};
+    R.jumpAt={x:p.x,y:p.y,playback};
+  }
+  const smoothing=!EDITOR&&motionDt>0;
+  // 角度は一周をまたいでも続くように、前のコマから近い側で数える。
+  const near=(key,angle)=>{const was=(R.turns??={})[key]??angle;return R.turns[key]=was+Math.atan2(Math.sin(angle-was),Math.cos(angle-was));};
+  const yawRaw = sm.yaw + hand * (pose.yw || 0);
+  const yaw = smoothing?near('yaw',yawRaw)+blendJump(R,'yaw',[R.turns.yaw],motionDt,5,13)[0]:yawRaw; // 体全体（足ごと）の向き：フォアは右向き、バックは左向き
   const st0 = p.st ?? 9;
   const receiving0 = state === 'serve' && p.team !== server;
   p.rcvK = (p.rcvK ?? 0) + ((receiving0 ? 1 : 0) - (p.rcvK ?? 0)) * Math.min(1, frameDt * (receiving0 ? 4 : 2.5)); // 構えをいきなり解かず、少しずつ戻す
@@ -924,9 +934,28 @@ function updateRig(R){
   }
   // Slightly lengthen the rib cage between hip and clavicle in Medero's
   // skeleton. The contact constraints still use court coordinates.
-  const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG+(.008*breathing+spineLength)*THREE.MathUtils.smoothstep(u,.78,1.18); a += (sway * hand + hand * (pose.sd || 0)) * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
+  const placeRaw = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG+(.008*breathing+spineLength)*THREE.MathUtils.smoothstep(u,.78,1.18); a += (sway * hand + hand * (pose.sd || 0)) * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
     const weight=noBob?0:THREE.MathUtils.smoothstep(u,0,1.25);
     return new V3(p.x+stepX*weight+rx*a2*hsc+(noBob?0:sg*hand*wait.x*waitK*hsc*(1-.35*Math.min(1,Math.max(0,u-.9))))+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+stepZ*weight+fz*(f2+(med?0:.16*drive))*hsc+(shift?shift*gait.dz:0)); };
+  // 腰と頭の段差を別々に溶かし、間の背骨はその中間で動かす。足は床に着いたまま。
+  let easeLow=null,easeHigh=null;
+  if(smoothing){
+    const at=(u,key)=>{const v=placeRaw(0,0,u);return blendJump(R,key,[v.x-p.x,v.y,v.z-p.y],motionDt,1.1,13);};
+    easeLow=at(.75,'hips').slice();easeHigh=at(1.4,'head').slice();
+    // 踏み込みが重なっても、腰が沈みすぎないようにする。
+    if((p.fallT??9)>=FALL_T){
+      const gap=(.475-(placeRaw(0,0,.75).y+easeLow[1])/hsc)/.015,lift=.015*hsc*(gap>20?gap:Math.log(1+Math.exp(gap)));
+      easeLow[1]+=lift;easeHigh[1]+=lift;
+    }
+  }
+  const W0=(a,f,u,noBob)=>{
+    const v=placeRaw(a,f,u,noBob);
+    if(easeLow&&!noBob){
+      const t=THREE.MathUtils.clamp((u-.75)/.65,0,1);
+      v.x+=easeLow[0]+(easeHigh[0]-easeLow[0])*t;v.y+=easeLow[1]+(easeHigh[1]-easeLow[1])*t;v.z+=easeLow[2]+(easeHigh[2]-easeLow[2])*t;
+    }
+    return v;
+  };
   // Match the position that simulation.js commits at the end of the fall.
   const getUp=ft>.72&&ft<FALL_T?Math.sin(1.105)-Math.sin(fallK*1.105):0;
   const W = !fallK && !getUp ? W0 : (a,f,u,noBob)=>{
@@ -937,13 +966,14 @@ function updateRig(R){
   };
   const heading = (T) => { const a2 = Math.cos(T + yaw), f2 = -Math.sin(T + yaw); return Math.atan2(-(fz * f2), rx * a2); }; // ローカル右軸の向き
   const headY = hand * (pose.hy || 0), headP = pose.hp || 0; // 顔の向き（首から上だけ回す）
-  const twist = hand * (pose.tw || 0), twc = Math.cos(twist), tws = Math.sin(pose.tw || 0); // tws は W() の中で左右反転されるので、利き手を掛けない値を使う
+  const twist = hand * (pose.tw || 0)+(smoothing?blendJump(R,'twist',[hand*(pose.tw||0)],motionDt,5,14)[0]:0), twc = Math.cos(twist), tws = Math.sin(hand*twist); // tws は W() の中で左右反転されるので、利き手を掛けない値を使う
   // Initiate the forward turn with the pelvis while the shoulders stay wound.
   const kinetic=cp.rally&&!cp.rally.volley&&!cp.rally.slice;
   const phaseT=kinetic?cp.rally.time:0;
   const releaseHip=kinetic?hand*(cp.rally.forehand?-1:1)*.21*
     serveEase((phaseT+.19)/.14)*(1-serveEase((phaseT+.05)/.24)):0;
-  const hipTurn=med?hand*med.hip:twist*.3+releaseHip-hand*counter*.94;
+  const hipRaw=med?hand*med.hip:twist*.3+releaseHip-hand*counter*.94;
+  const hipTurn=hipRaw+(smoothing?blendJump(R,'hipTurn',[hipRaw],motionDt,5,14)[0]:0);
   const spineTurn=med?hipTurn*.54+twist*.46:twist*.45+releaseHip*.55;
   if (!R.body && window.HUMAN) setBody(R);
   if(R.tension)R.tension.value.set(twist-hipTurn,pose.bend+(gait?.load||0)*.42);
@@ -1160,6 +1190,17 @@ function updateRig(R){
       const C0 = W(0, 0, 1.0), fW = W(tws, twc, 1.0).sub(C0).normalize(), rW = W(twc, -tws, 1.0).sub(C0).normalize();
       const rel = H.clone().sub(C0), cross = Math.max(0, -rel.dot(rW) * Math.sign(sa)), minF = 0.2 + 0.35 * cross, f0 = rel.dot(fW);
       if (i === 0 && ft>=FALL_T && f0 < minF) { H.addScaledVector(fW, (minF - f0) * .5*(1-backswing)*(svTime===null?1:serveEase(Math.abs(svTime)/.09))); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), maxD); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
+    if(smoothing&&ft>=FALL_T){
+      // 手の段差も肩から見た位置で溶かす。打つ瞬間と、柄を握っている手は正確な位置を優先する。
+      const off=blendJump(R,'hand'+i,H.clone().sub(S0).toArray(),motionDt,4,19,svTime!==null&&svTime<.5);
+      const exact=Math.max(serveReach,i===0||pose.l==='grip'?strike?.reach||0:0,upperGrip?Math.min(1,bsWeight):0);
+      const free=1-Math.min(1,exact);
+      if(free>0){
+        H.x+=off[0]*free;H.y+=off[1]*free;H.z+=off[2]*free;
+        dir.subVectors(H,S0);d=THREE.MathUtils.clamp(dir.length(),.12,maxD);dir.normalize();
+        H=S0.clone().addScaledVector(dir,d);
+      }
+    }
     const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
     // 肘の向き：ふだんは外・後ろ・下。サーブ／スマッシュの右腕は肘を高く上げて曲げる（外・上）
     const eu = i === 0 ? (pose.eu || 0) : 0;
@@ -1184,12 +1225,13 @@ function updateRig(R){
     // Carry the elbow bend plane through near-straight arm configurations.
     R.bendPlane??=[];
     const prior=R.bendPlane[i];
-    if(prior && !serviceFeet && ft>=FALL_T && jt0>.85 && (cp.rally||st0>.4)){
+    const steady=!serviceFeet && jt0>.85 && (cp.rally||st0>.4);
+    if(prior && ft>=FALL_T && (steady||smoothing&&svTime===null)){
       prior.addScaledVector(dir,-prior.dot(dir));
       if(prior.lengthSq()>.001){
         prior.normalize();
         const angle=Math.atan2(dir.dot(prior.clone().cross(pole)),prior.dot(pole));
-        const limit=motionDt*(med?16:(!cp.rally||cp.rally.time>.26)?6:14);
+        const limit=motionDt*(!steady?20:med?16:(!cp.rally||cp.rally.time>.26)?6:14);
         pole.copy(prior.applyAxisAngle(dir,Math.max(-limit,Math.min(limit,angle))));
       }
     }
@@ -1560,6 +1602,13 @@ function updateRig(R){
       const length=planted.distanceTo(foot);
       if(length>travel)foot.lerpVectors(planted,foot,travel/length);
     }
+    let carried=0;
+    if(smoothing){ // 踏み替えで足の位置が飛ぶ時は、低くまたいで次の場所へ運ぶ。
+      const off=blendJump(R,'foot'+i,[foot.x,foot.y,foot.z],motionDt,6,22);
+      foot.x+=off[0];foot.z+=off[2];foot.y=Math.max(.05*hsc,foot.y+off[1]+Math.min(.07,.35*Math.hypot(off[0],off[2])));
+      carried=THREE.MathUtils.smoothstep(Math.hypot(off[0],off[2]),.02,.10);
+      toe=near('toe'+i,toe);toe+=blendJump(R,'toe'+i,[toe],motionDt,12,20)[0];
+    }
     // A leg has a fixed length. Trail a raised foot closer, or shorten the step.
     const dy=foot.y+.03*hsc-hip.y,longest=.81*hsc;
     const flat=Math.hypot(foot.x-hip.x,foot.z-hip.z),span=Math.hypot(flat,dy);
@@ -1586,19 +1635,36 @@ function updateRig(R){
     ankle.y+=size*(.037*cs+.032*sn);
     const axis=ankle.clone().sub(hip),length=Math.max(.001,axis.length());
     axis.divideScalar(length);
-    const bendDir=ahead.clone().addScaledVector(axis,-ahead.dot(axis)).normalize();
+    // すねが後ろへ跳ね上がる時も、ひざの向きが裏返らないようにする。
+    const bendRaw=ahead.clone().addScaledVector(axis,-ahead.dot(axis)),clear=Math.min(1,bendRaw.length()/.6);
+    const bendDir=bendRaw.normalize().clone();
+    const poles=R.kneePoles??=[];
+    if(smoothing&&poles[i]){
+      const was=poles[i].addScaledVector(axis,-poles[i].dot(axis));
+      if(was.lengthSq()>.01){
+        was.normalize();
+        const angle=Math.atan2(was.clone().cross(bendRaw).dot(axis),was.dot(bendRaw));
+        // つま先と脚が同じ向きに近いほど計算が不安定になるので、前の向きを保つ。
+        const turn=THREE.MathUtils.clamp(angle*(1-Math.exp(-26*clear*clear*motionDt)),-11*motionDt,11*motionDt);
+        bendDir.copy(was).applyAxisAngle(axis,turn);
+      }
+    }
+    poles[i]=bendDir.clone();
     const thigh=.42*hsc,shin=.402*hsc;
     const along=THREE.MathUtils.clamp((length*length+thigh*thigh-shin*shin)/(2*length),.47*length,.55*length);
     // Avoid a hard knee lock at full extension.
     const squared=thigh*thigh-along*along;
-    const flex=airStraight?0:gait?Math.sqrt(.5*(squared+Math.hypot(squared,.008))):Math.sqrt(Math.max(0,squared));
+    const flexRaw=airStraight?0:gait?Math.sqrt(.5*(squared+Math.hypot(squared,.008))):Math.sqrt(Math.max(0,squared));
+    const flex=smoothing?Math.max(0,flexRaw+blendJump(R,'flex'+i,[flexRaw],motionDt,3,16)[0]):flexRaw;
     const knee=hip.clone().addScaledVector(axis,along).addScaledVector(bendDir,flex);
     // Sink the hips when a planted leg would otherwise have to stretch.
     if(!stepping?.flight){
       const flat=Math.hypot(ankle.x-hip.x,ankle.z-hip.z),longest=.8*hsc;
-      over=Math.max(over,hip.y-ankle.y-Math.sqrt(Math.max(.09*hsc*hsc,longest*longest-flat*flat)));
+      // 運んでいる途中の足には合わせない。腰が一瞬沈み込むのを防ぐ。
+      const need=hip.y-ankle.y-Math.sqrt(Math.max(.09*hsc*hsc,longest*longest-flat*flat));
+      over=Math.max(over,need-carried*(Math.max(0,need)+(R.sink||0)*hsc*.5));
     }
-    if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = ankle; R.bref['k' + n] = bendDir.clone(); }
+    if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; if(shoe.userData.mesh)shoe.userData.mesh.scale.x=n==='R'?1:-1; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = ankle; R.bref['k' + n] = bendDir.clone(); }
     setLimb(R.th[i], hip, knee); setLimb(R.sh[i], knee, foot);
     R.knees[i].position.copy(knee);
     if(R.cuffs){
@@ -1652,6 +1718,32 @@ const SERVE_DOWN = {"h":[0.36,0.15,0.85],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend"
 const SERVE_TROPHY = {h:[.57,-.32,1.34],l:[-.12,.16,2.19],tw:.49,bend:-.21,cr:.245,eu:.48,hp:.76,el:.9};
 const SERVE_DROP = { h:[.38,-.34,1.56], l:[-.3,.44,1.68], cr:.075, bend:-.19, tw:.63, eu:.89, hp:.68 };
 const SERVE_FINISH = { h:[-.42,.32,.72], l:[-.32,.27,1.09], tw:-.63, bend:.36, cr:.12, sl:.31, sr:-.31, kr:.21, wr:-1.42 };
+// 動きの切り替わりで計算上の位置が飛んだ分だけを、ずれとして持ち越し、なめらかに溶かす。
+// 続いている動きの速さや止まり方には手を加えない。limit: 1コマで許す速さの変化（m/s）。
+function blendJump(R,key,raw,dt,limit,rate,quiet=false){
+  const memory=R.jumps??={},n=raw.length;
+  let s=memory[key];
+  if(!s||s.raw.length!==n){memory[key]={raw:raw.slice(),vel:raw.map(()=>0),off:raw.map(()=>0),pull:raw.map(()=>0),fresh:true};return memory[key].off;}
+  if(!(dt>0))return s.off;
+  let size=0;const gap=raw.map((v,i)=>{const g=v-s.raw[i]-s.vel[i]*dt;size+=g*g;return g;});
+  const jumped=!s.fresh&&!quiet&&Math.sqrt(size)>limit*dt+.001;
+  const decay=Math.exp(-rate*dt);
+  for(let i=0;i<n;i++){
+    // 1コマだけなら位置の段差。2コマ続くなら新しい動きなので受け入れ、速さの差だけを溶かす。
+    if(jumped&&!s.held)s.off[i]-=gap[i];
+    else {
+      const speed=(raw[i]-s.raw[i])/dt;
+      if(jumped)s.pull[i]+=s.vel[i]-speed;
+      s.vel[i]=speed;
+    }
+    // 臨界減衰：行き過ぎずに、ずれを0へ戻す。
+    const slope=s.pull[i]+rate*s.off[i];
+    s.off[i]=(s.off[i]+slope*dt)*decay;s.pull[i]=(s.pull[i]-rate*slope*dt)*decay;
+    s.raw[i]=raw[i];
+  }
+  s.fresh=false;s.held=jumped&&!s.held;
+  return s.off;
+}
 function serveEase(x){
   const t=Math.max(0,Math.min(1,x)); return t*t*(3-2*t);
 }

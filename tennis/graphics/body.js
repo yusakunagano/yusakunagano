@@ -157,6 +157,13 @@ function humanShapes(kind,ch){
         const isArm=arm>.35,bare=isArm?1:1-smooth(v.y,.70,.80);
         v.addScaledVector(d.fromArray(part.normal,i*3),.75*tone*bare*muscleRelief(part.p[i*3],part.p[i*3+1],part.p[i*3+2],isArm));
       }
+      if(part.name==='Socks'&&part.tag[i]<=9&&v.y<.155){
+        // 靴下の下端は足首の太さへ絞り、靴の履き口の中に収める。
+        const J=kind.J[v.x>0?'ankR':'ankL'],side=Math.sign(J.x)===Math.sign(v.x)?J:kind.J[v.x>0?'ankL':'ankR'];
+        const dx=v.x-side.x,dz=v.z-side.z,far=Math.hypot(dx,dz),t=1-smooth(v.y,.108,.155);
+        const k=1+(Math.min(1,(.025+.0095*smooth(v.y,.088,.104))/Math.max(.001,far))-1)*t;
+        v.x=side.x+dx*k;v.z=side.z+dz*k;
+      }
       v.toArray(p,i*3);
       c.lerp(v,1-Math.min(1,limbs*1.15)).toArray(axis,i*3);
       let flush=0;
@@ -169,7 +176,8 @@ function humanShapes(kind,ch){
         flush+=.03*neck;
       }
       // 首の上端はあごの下に隠れる。濃い影とすき間の明るさをならして、顔とつなげる。
-      const s=part.shade[i]+(.80-part.shade[i])*(part.name==='Skin'?neck*smooth(v.y,1.43,1.49):0);
+      let s=part.shade[i]+(.80-part.shade[i])*(part.name==='Skin'?neck*smooth(v.y,1.43,1.49):0);
+      if(part.name==='Shirt')s=Math.max(s,.72*(1-smooth(v.y,.98,1.08)));if(part.name==='Shirt')s+=(.86-s)*Math.exp(-((Math.hypot(Math.abs(part.p[i*3])-.182,part.p[i*3+1]-1.19)/.07)**2))*.8; // 裾に焼き付いた黒ずみをならす
       color[i*3]=s;color[i*3+1]=s*(1-flush*.85);color[i*3+2]=s*(1-flush);
       // Loose cloth trails the body. It is held at the collar and waistband.
       const hang=smooth(part.slack[i],.004,.03);
@@ -347,12 +355,12 @@ function sportsFabric(material,rig,name){
     limbVertex(shader,rig,shirt?'(.006+.026*(1.-smoothstep(.96,1.05,position.y)))':'.011*(1.-step(1.5,region))');
     shader.uniforms.tension=tension;
     shader.uniforms.creases={value:clothCreases()};
-    shader.fragmentShader=bodyVaryings+skinNoise+creaseGLSL+'uniform vec2 tension;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader=bodyVaryings+skinNoise+creaseGLSL+'float bump2(float a,float b){return exp(-a*a-b*b);}\nuniform vec2 tension;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 q=bindPos;
       float side=abs(q.x);
-      float detail=1.-smoothstep(.0008,.0032,length(fwidth(q)));
-      float weave=sin(1150.*q.x+400.*q.z)*sin(1150.*q.y)*detail;
+      float pixel=length(fwidth(q)),detail=1.-smoothstep(.0005,.0016,pixel),thread=1.-smoothstep(.0002,.0007,pixel);
+      float weave=sin(1700.*q.x+700.*q.z)*sin(1700.*q.y)*thread;
       float pull=tension.x*q.x*1.9+tension.y*(q.z+.05);
       float stress=clamp(abs(pull)*2.2,0.,1.);
       float crease=sin(64.*q.y+22.*q.x+30.*pull+2.6*sin(11.*q.x+9.*q.z));
@@ -393,16 +401,25 @@ function sportsFabric(material,rig,name){
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.86,.90,.98),vec3(.12,.16,.30),step(.5,dot(diffuse,vec3(.3,.5,.2)))),.85*tape);
       ${female?'diffuseColor.rgb*=1.-.35*step(1.5,bodyRegion);':'seam=max(seam,.7*(1.-smoothstep(.0008,.0024,abs(side-.004)))*step(.74,q.y));'}
       `}
-      diffuseColor.rgb*=1.-.20*seam;
+      diffuseColor.rgb*=1.-.20*seam*(1.-.6*smoothstep(.0015,.005,pixel));
+      // 裾と袖口は折り返して二重に縫った厚み。裏から見える縁も表と同じ布にする。
+      float turned=1.-smoothstep(.013,.0165,sewn),roll=smoothstep(0.,.0035,sewn);
+      diffuseColor.rgb*=mix(.80,1.,roll);
+      if(!gl_FrontFacing)diffuseColor.rgb*=mix(.74,.94,max(turned,${shirt?'bump2(distance(vec2(side,q.y),vec2(.182,1.19))/.072,0.)':'0.'}));
+      // わきの下：腕を前へ出すと布が折り込まれ、面の向きが裏返って黒い穴に見える。
+      // 折り目の奥だけ、面の向きをまわりの布へ寄せる（下の法線の所で使う）。
+      float tuck=${shirt?'bump2(distance(vec2(side,q.y),vec2(.182,1.19))/.072,0.)':'0.'};
       // Damp cloth between the shoulder blades and down the chest.
       ${shirt?'float damp=smoothstep(.45,.85,skinTone(q*17.)+.5*smoothstep(1.02,1.24,q.y)*(1.-smoothstep(.05,.13,side))-.2);diffuseColor.rgb*=1.-.28*damp*smoothstep(.2,.9,sweat);':''}
-    `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('(drape*.0026+weave*.00022-seam*.0007)','1.0')+`
+    `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('(drape*.0026+weave*.00012-seam*.0007+turned*.0009*detail+roll*.0007*detail)','1.0')+`
       { // 型の上の傾きを、いまの布の向きに直して面を傾ける。
         vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),tx=cross(dy,normal),ty=cross(normal,dx);
         float area=dot(dx,tx);vec3 g=fold.yzw*bunch*.0115;
         vec3 slope=dot(g,dFdx(bindPos))*tx+dot(g,dFdy(bindPos))*ty;
         slope*=sign(area)/max(abs(area),.0000001);
-        normal=normalize(normal-slope*min(1.,1.1/max(.001,length(slope)))); }
+        normal=normalize(normal-slope*min(1.,1.1/max(.001,length(slope))));
+        vec3 outward=normalize(normalize(vViewPosition)+.55*(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+        normal=normalize(mix(normal,outward,.72*tuck*(1.-smoothstep(.15,.75,dot(normal,outward))))); }
     `)
       .replace('#include <tonemapping_fragment>',`
       // Light through thin cloth, and a soft sheen across the knit.
@@ -422,11 +439,14 @@ function knitBands(mat,rig){
       #include <color_fragment>
       float line=min(abs(bindPos.y-.228),abs(bindPos.y-.241));
       float stripe=(1.-smoothstep(.0025,.004,line))*(1.-step(1.5,bodyRegion));
-      float close=1.-smoothstep(.0008,.003,length(fwidth(bindPos)));
+      float close=1.-smoothstep(.0004,.0012,length(fwidth(bindPos)));
       float rib=sin((bindPos.x+bindPos.z)*1500.)*close;
-      diffuseColor.rgb*=.95+.05*rib;
+      // 足首にたまる、ゆるいたるみ。
+      float low=smoothstep(.100,.118,bindPos.y)*(1.-smoothstep(.150,.185,bindPos.y))*(1.-step(1.5,bodyRegion));
+      float slouch=low*sin(bindPos.y*470.+2.2*sin(bindPos.x*38.+bindPos.z*31.));
+      diffuseColor.rgb*=.95+.05*rib+.05*slouch;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.078,.106,.175),stripe);
-    `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('rib','.0004'));
+    `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('(rib*.0004+slouch*.0011)','1.0'));
   };
 }
 function setBody(R){

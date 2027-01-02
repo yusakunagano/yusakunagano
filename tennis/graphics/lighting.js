@@ -42,20 +42,26 @@ THREE.ShaderChunk.encodings_fragment=`
   float getShadow(sampler2D shadowMap,vec2 shadowMapSize,float shadowBias,float shadowRadius,vec4 shadowCoord){
     shadowCoord.xyz/=shadowCoord.w;
     float z=shadowCoord.z+shadowBias;vec2 uv=shadowCoord.xy;
+    // 面の傾き。ぼかしで隣を見る時、同じ面の先まで影と数えて点々が出るのを防ぐ。
+    vec3 sx=dFdx(shadowCoord.xyz),sy=dFdy(shadowCoord.xyz);
+    float area=sx.x*sy.y-sx.y*sy.x;
+    vec2 tilt=abs(area)>1e-14?vec2(sy.y*sx.z-sx.y*sy.z,sx.x*sy.z-sy.x*sx.z)/area:vec2(0.);
     if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.||z>1.)return 1.;
     vec2 texel=1./shadowMapSize;
     float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     float wide=clamp(shadowRadius*.03,2.*texel.x,9.*texel.x),sum=0.,hits=0.;
     for(int i=0;i<6;i++){
       float a=float(i)*2.3999632+turn;
-      float d=unpackRGBAToDepth(texture2D(shadowMap,uv+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/6.)*wide));
-      if(d<z){sum+=d;hits+=1.;}
+      vec2 o=vec2(cos(a),sin(a))*sqrt((float(i)+.5)/6.)*wide;
+      float d=unpackRGBAToDepth(texture2D(shadowMap,uv+o));
+      if(d<z+clamp(dot(tilt,o),-.0007,0.)){sum+=d;hits+=1.;}
     }
     if(hits<.5)return leafShade(shadowRadius,uv);
     float soft=clamp((z-sum/hits)*shadowRadius,1.1*texel.x,wide),lit=0.;
     for(int i=0;i<14;i++){
       float a=float(i)*2.3999632+turn;
-      lit+=texture2DCompare(shadowMap,uv+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/14.)*soft,z);
+      vec2 o=vec2(cos(a),sin(a))*sqrt((float(i)+.5)/14.)*soft;
+      lit+=texture2DCompare(shadowMap,uv+o,z+clamp(dot(tilt,o),-.0007,0.));
     }
     return lit/14.*leafShade(shadowRadius,uv);
   }

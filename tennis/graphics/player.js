@@ -390,7 +390,7 @@ function setLimb(m, a, b){
 function ball3(r, mat){ const m = new THREE.Mesh(geoSph, mat); m.scale.setScalar(r); m.castShadow = true; return m; }
 const rigs = [];
 // Blenderで作ったラケット（読み込めたら、円や棒で作ったラケットと差し替える。読めなければ今までのまま）
-let RACKET_GLB = null, SHOE_GLB = null;
+let RACKET_GLB = null;
 function footShadow(g){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(.34,.52),new THREE.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false}));
   m.rotation.x=-Math.PI/2;m.renderOrder=3;g.add(m);return m;
@@ -445,38 +445,6 @@ if(!humanHand){
 let HEAD_MODEL = false; // Blenderで作った頭（あご・頬骨・鼻・耳が一体）
 try { if (THREE.GLTFLoader && window.HEAD_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HEAD_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { let geo = null; gl.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry; }); if (!geo) return;
   HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head && !R.head.userData.sculpted) { R.head.geometry = geo; const ready=R.head.userData.onHeadReady; if(ready){ready(geo);delete R.head.userData.onHeadReady;} const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
-// Bake the shade of the lacing channel, ankle opening, heel counter and
-// two-part outsole into the shared shoe vertices. No extra material passes.
-function finishShoe(model){
-  model.traverse(m=>{
-    if(!m.isMesh)return;
-    const mat=m.material,sole=mat.name==='Sole';
-    if(!sole && mat.name!=='Upper')return;
-    const p=m.geometry.attributes.position;
-    const tint=new THREE.BufferAttribute(new Float32Array(p.count*3),3);
-    const smooth=THREE.MathUtils.smoothstep;
-    for(let i=0;i<p.count;i++){
-      const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i);
-      const opening=1-smooth(Math.hypot(x/.05,(z+.038)/.061),.54,.94);
-      const laces=(1-smooth(x,.014,.033))*smooth(z,-.015,.028)*(1-smooth(z,.074,.10));
-      const heel=(1-smooth(z,-.059,-.026))*smooth(y,-.022,.016);
-      const rand=Math.sin(528*x+92*y)*Math.cos(572*z);
-      const shade=sole?.135+.71*smooth(y-.048*z,-.047,-.036):
-        .807-.29*heel-.34*opening-.19*laces+.047*rand+.088*smooth(y,-.027,-.009);
-      tint.setXYZ(i,.976*shade,shade,shade*1.026);
-    }
-    m.geometry.setAttribute('color',tint);
-    mat.vertexColors=true;mat.roughness=sole?.94:.71;
-  });
-}
-function setShoeModel(sg, p){ // Blenderで作った靴に差し替える（ラインの色はチームで変える）
-  while (sg.children.length) sg.remove(sg.children[0]);
-  const m = SHOE_GLB.clone(true); // つま先は +z（今までの靴と同じ向き）
-  m.traverse(o => { if (!o.isMesh) return; o.castShadow = true;
-    const fix = mt => { if (mt.name === 'Accent') { mt = mt.clone(); mt.color.set(p.team === 0 ? '#2f6fd6' : '#d23a2a'); } return mt; };
-    o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); });
-  sg.add(m); }
-try { if (THREE.GLTFLoader && window.SHOE_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.SHOE_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { SHOE_GLB = gl.scene; finishShoe(SHOE_GLB); for (const R of rigs) if (R.shoes && R.p) for (const sh of R.shoes) setShoeModel(sh, R.p); }); } catch (e) {}
 function setRacketModel(rk, p){
   while (rk.children.length) rk.remove(rk.children[0]);
   const m = RACKET_GLB.clone(true);
@@ -597,17 +565,7 @@ function buildRig(p){
   const hands = [ball3(0.04, skin), ball3(0.04, skin)], elbows = [ball3(0.045, skin), ball3(0.045, skin)], shoulders = [ball3(0.06, shirt), ball3(0.06, shirt)], traps = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)];
   const th = [limbMesh(0.078, skin, geoCylT2), limbMesh(0.078, skin, geoCylT2)], sh = [limbMesh(0.06, skin, geoCylT), limbMesh(0.06, skin, geoCylT)], knees = [ball3(0.06, skin), ball3(0.06, skin)];
   const soleM = M('#d9d9d9', { roughness: 0.8 }), accM = M(p.team === 0 ? '#2f6fd6' : '#d23a2a', { roughness: 0.5 }), laceM = M('#ffffff', { roughness: 0.9 });
-  const mkShoe = () => { const sg = new THREE.Group(); // ソール・アッパー・つま先・かかと・ライン・ひも
-    const add = (geo, mat, sc, pos) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...sc); m.position.set(...pos); m.castShadow = true; sg.add(m); return m; };
-    add(geoSph, soleM, [0.06, 0.018, 0.13], [0, -0.034, 0.03]); // ソール（かかとは足首の真下まで）
-    add(geoSph, shoe, [0.054, 0.04, 0.11], [0, -0.01, 0.035]); // アッパー
-    add(geoSph, shoe, [0.048, 0.028, 0.055], [0, -0.018, 0.11]); // つま先
-    add(geoSph, shoe, [0.047, 0.055, 0.045], [0, 0.0, -0.035]); // かかとを高く包む
-    const col = add(geoCyl, shoe, [0.045, 0.035, 0.045], [0, 0.04, -0.018]); // 足首をおおう履き口
-    add(geoSph, accM, [0.056, 0.016, 0.075], [0, -0.012, 0.0]); // ライン
-    add(geoSph, laceM, [0.02, 0.012, 0.045], [0, 0.026, 0.06]); // ひも
-    return sg; };
-  const shoes = [mkShoe(), mkShoe()];
+  const shoes = [new THREE.Group(), new THREE.Group()]; // 形は shoes.js
   const sockMat=M('#efefec',{roughness:.94});
   const cuffs=shoes.map(()=>{
     const m=new THREE.Mesh(new THREE.CylinderGeometry(.038,.034,1,20),sockMat);
@@ -630,7 +588,7 @@ function buildRig(p){
   const kW = Math.min(1, (ch.h || 1.8) / 1.8);
   if (kW < 1) for (const c of g.children) { if (c === racket) continue; if (c.userData.r) c.userData.r *= kW; else c.scale.multiplyScalar(kW); }
   if (RACKET_GLB) setRacketModel(racket, p);
-  if (SHOE_GLB) for (const sh of shoes) setShoeModel(sh, p);
+  for (const sh of shoes) setShoeModel(sh, p);
   g.userData.shortsC = p.team === 0 ? '#1d2b5a' : '#f4f4f4';
   return { cuffs, contacts:shoes.map(()=>footShadow(g)), kW, p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
 }
